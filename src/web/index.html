@@ -1,0 +1,4174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#07080a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307080a'/%3E%3Cpath d='M9 23V9h7.2c4.2 0 6.8 2.1 6.8 5.7 0 3.6-2.6 5.7-6.8 5.7h-3.6V23z' fill='%23c9f776'/%3E%3C/svg%3E">
+<title>Transmcp — gateway console</title>
+<style>
+/* ============================================================ foundations */
+:root {
+  --bg: #07080a;
+  --bg-deep: #050607;
+  --panel: rgba(255, 255, 255, 0.028);
+  --panel-strong: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.15);
+  --text: #edf1e7;
+  --text-dim: #a8b0a1;
+  --muted: #747d70;
+  --accent: #c9f776;
+  --accent-soft: rgba(201, 247, 118, 0.12);
+  --accent-line: rgba(201, 247, 118, 0.26);
+  --accent-ink: #10150a;
+  --sky: #8ddcff;
+  --danger: #ff8193;
+  --danger-soft: rgba(255, 129, 147, 0.09);
+  --warn: #ffcf70;
+  --radius: 16px;
+  --radius-sm: 11px;
+  --font: "Avenir Next", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { height: 100%; }
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+}
+[hidden] { display: none !important; }
+::selection { background: rgba(201, 247, 118, 0.25); color: #f6ffe8; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3, p { margin: 0; }
+code, pre, kbd { font-family: var(--mono); }
+svg { display: block; }
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 8% -10%, rgba(201, 247, 118, 0.085), transparent 62%),
+    radial-gradient(900px 640px at 105% 108%, rgba(141, 220, 255, 0.055), transparent 60%),
+    radial-gradient(600px 400px at 70% 0%, rgba(255, 255, 255, 0.022), transparent 70%),
+    linear-gradient(180deg, #08090b 0%, #060709 100%);
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.42;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 90% 65% at 45% 0%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(ellipse 90% 65% at 45% 0%, #000 0%, transparent 78%);
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.11);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); background-clip: padding-box; border: 3px solid transparent; }
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.14) transparent; }
+
+:focus-visible { outline: 2px solid rgba(201, 247, 118, 0.72); outline-offset: 2px; }
+
+/* ================================================================ primitives */
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.mono { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.dim { color: var(--text-dim); }
+.nowrap { white-space: nowrap; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.only-mobile { display: none !important; }
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: #5f685c;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.04);
+}
+.dot.connected { background: var(--accent); box-shadow: 0 0 0 3px rgba(201, 247, 118, 0.13), 0 0 12px rgba(201, 247, 118, 0.45); }
+.dot.error { background: var(--danger); box-shadow: 0 0 0 3px rgba(255, 129, 147, 0.13); }
+.dot.connecting { background: var(--warn); box-shadow: 0 0 0 3px rgba(255, 207, 112, 0.13); animation: dotPulse 1.2s ease-in-out infinite; }
+.dot.disconnected { background: #646c60; }
+@keyframes dotPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 23px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.badge.connected { color: #dcffa4; border-color: rgba(201, 247, 118, 0.24); background: rgba(201, 247, 118, 0.08); }
+.badge.error { color: #ffb0ba; border-color: rgba(255, 129, 147, 0.26); background: rgba(255, 129, 147, 0.08); }
+.badge.connecting { color: #ffe0a0; border-color: rgba(255, 207, 112, 0.25); background: rgba(255, 207, 112, 0.08); }
+.badge.disconnected { color: #aab1a3; }
+
+.card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.014));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 30px 70px -46px rgba(0, 0, 0, 0.85);
+}
+
+/* buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition: background 0.16s var(--ease), border-color 0.16s var(--ease), color 0.16s var(--ease), transform 0.12s var(--ease), box-shadow 0.16s var(--ease);
+}
+.btn svg { width: 14px; height: 14px; flex: none; opacity: 0.8; }
+.btn:hover { background: rgba(255, 255, 255, 0.065); border-color: var(--line-strong); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+.btn.primary {
+  background: linear-gradient(180deg, #d8ff96 0%, #b7e962 100%);
+  border-color: rgba(216, 255, 150, 0.55);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 30px -12px rgba(183, 233, 98, 0.5);
+}
+.btn.primary svg { opacity: 0.9; }
+.btn.primary:hover { background: linear-gradient(180deg, #e2ffae 0%, #c2f16f 100%); border-color: rgba(226, 255, 174, 0.7); }
+.btn.ghost { background: transparent; }
+.btn.ghost:hover { background: rgba(255, 255, 255, 0.045); }
+.btn.danger { color: #ffb3bd; border-color: rgba(255, 129, 147, 0.26); background: var(--danger-soft); }
+.btn.danger:hover { background: rgba(255, 129, 147, 0.15); border-color: rgba(255, 129, 147, 0.45); }
+.btn.sm { min-height: 28px; padding: 0 9px; font-size: 11px; border-radius: 8px; gap: 5px; }
+.btn.wide { width: 100%; }
+.btn .spinner { width: 12px; height: 12px; border-width: 1.5px; }
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-dim);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.icon-btn svg { width: 15px; height: 15px; }
+.icon-btn:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); border-color: var(--line); }
+.icon-btn.accent { color: var(--accent); background: rgba(201, 247, 118, 0.08); border-color: rgba(201, 247, 118, 0.18); }
+.icon-btn.accent:hover { background: rgba(201, 247, 118, 0.14); border-color: rgba(201, 247, 118, 0.32); }
+.icon-btn.danger:hover { color: var(--danger); background: rgba(255, 129, 147, 0.1); border-color: rgba(255, 129, 147, 0.3); }
+
+.mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.mini-btn svg { width: 12px; height: 12px; }
+.mini-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); border-color: var(--line); }
+.mini-btn.copy:hover { color: var(--accent); border-color: var(--accent-line); }
+
+/* form fields */
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+.field .opt {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-transform: none;
+}
+.field-hint { font-size: 10.5px; color: var(--muted); line-height: 1.45; }
+input[type="text"], input[type="search"], input[type="url"], input[type="number"], input[type="password"], textarea, select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(4, 5, 6, 0.62);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 9px 11px;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+input::placeholder, textarea::placeholder { color: #596155; }
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--accent-line);
+  background: rgba(6, 8, 7, 0.85);
+  box-shadow: 0 0 0 3px rgba(201, 247, 118, 0.08);
+}
+textarea { resize: vertical; line-height: 1.65; min-height: 66px; }
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23747d70' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  padding-right: 30px;
+}
+input:disabled, textarea:disabled, select:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.search { position: relative; }
+.search svg { position: absolute; left: 10px; top: 50%; width: 13px; height: 13px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.search input { padding-left: 30px; font-family: var(--font); font-size: 11.5px; height: 32px; border-radius: 9px; background: rgba(255, 255, 255, 0.028); }
+
+.check { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; user-select: none; }
+.check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.check .box {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.3);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.check input:checked + .box { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 2px #0c1009; }
+.check input:focus-visible + .box { outline: 2px solid rgba(201, 247, 118, 0.72); outline-offset: 2px; }
+.check strong { display: block; font-size: 12px; font-weight: 550; color: var(--text-dim); }
+.check small { display: block; margin-top: 1px; font-size: 10.5px; color: var(--muted); }
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(201, 247, 118, 0.2);
+  border-top-color: var(--accent);
+  border-radius: 99px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ================================================================ app shell */
+.app {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 292px minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+.app[hidden] { display: none; }
+
+/* ================================================================== sidebar */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 18px 15px 12px;
+  border-right: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(11, 13, 15, 0.82), rgba(7, 8, 10, 0.72));
+  backdrop-filter: blur(18px);
+}
+.brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 0; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 35px;
+  height: 35px;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #d9ff9a 0%, #b5e95f 55%, #87c437 100%);
+  color: #11160a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 20px -6px rgba(183, 233, 98, 0.45);
+}
+.brand-mark svg { width: 20px; height: 20px; }
+.brand-mark.xl { width: 54px; height: 54px; border-radius: 16px; }
+.brand-mark.xl svg { width: 30px; height: 30px; }
+.brand-name {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: #f3f7ec;
+  white-space: nowrap;
+}
+.brand-name em { font-style: normal; color: var(--accent); }
+.brand-sub {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.brand-text { display: block; min-width: 0; }
+
+.brand-home {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 9px;
+}
+.brand-home:hover .brand-name { color: var(--accent); }
+.brand-home:focus-visible { outline: 2px solid rgba(201, 247, 118, 0.5); outline-offset: 3px; }
+
+.side-nav { margin-top: 14px; }
+.side-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.side-nav-item svg { width: 15px; height: 15px; flex: none; }
+.side-nav-item:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+.side-nav-item.active { border-color: rgba(201, 247, 118, 0.18); background: rgba(201, 247, 118, 0.08); color: #e6ffbe; }
+.side-nav-hint {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.pulse-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 16px;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+.pulse-body { min-width: 0; flex: 1; }
+.pulse-title { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--text); }
+.pulse-sub { margin-top: 2px; font-family: var(--mono); font-size: 9.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 15px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(201, 247, 118, 0.22);
+  background: rgba(201, 247, 118, 0.07);
+  color: #d6ff9c;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: opacity 0.2s var(--ease);
+}
+.live-tag.off { color: var(--muted); border-color: var(--line); background: transparent; }
+.live-tag.off::before { background: var(--muted); box-shadow: none; }
+.live-tag::before { content: ""; width: 4px; height: 4px; border-radius: 99px; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+.side-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 9px; }
+.side-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.side-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-dim);
+  font-size: 8.5px;
+  letter-spacing: 0;
+}
+.sidebar .search { margin-bottom: 9px; }
+.server-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 2px 8px;
+  margin: 0 -2px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.server-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 9px 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.server-item:hover { background: rgba(255, 255, 255, 0.038); }
+.server-item.active {
+  background: linear-gradient(90deg, rgba(201, 247, 118, 0.09), rgba(201, 247, 118, 0.018));
+  border-color: rgba(201, 247, 118, 0.2);
+}
+.server-item.active::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  width: 2px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: translateY(-50%);
+  box-shadow: 0 0 8px rgba(201, 247, 118, 0.55);
+}
+.server-main { min-width: 0; }
+.server-id { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: #e6ebdf; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-name { margin-top: 1px; font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 19px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+}
+.server-item.active .server-count { color: #d9ffa1; border-color: rgba(201, 247, 118, 0.2); background: rgba(201, 247, 118, 0.06); }
+.side-empty {
+  padding: 22px 14px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+.side-footer { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; }
+.side-footer-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.side-footer .btn { min-height: 31px; font-size: 11px; justify-content: flex-start; padding: 0 10px; background: transparent; border-color: transparent; color: var(--text-dim); }
+.side-footer .btn:hover { background: rgba(255, 255, 255, 0.045); border-color: var(--line); color: var(--text); }
+.side-footer .btn svg { width: 13px; height: 13px; opacity: 0.7; }
+.version-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 3px 0;
+  border-top: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.03em;
+  color: #5d6559;
+}
+.version-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* =================================================================== topbar */
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+  flex: none;
+  padding: 0 26px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(7, 8, 10, 0.42);
+  backdrop-filter: blur(14px);
+}
+.topbar-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+.crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.crumbs .crumb-root { color: #5f685b; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.crumbs .crumb-root:hover { color: var(--text); }
+.crumbs .crumb-root:focus-visible { outline: 2px solid rgba(201, 247, 118, 0.45); outline-offset: 3px; border-radius: 3px; }
+.crumbs .crumb-sep { color: #3e453a; }
+.crumbs .crumb-current { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumbs .crumb-current.accent { color: var(--accent); }
+.topbar-right { display: flex; align-items: center; gap: 4px; }
+.topbar-right .btn { min-height: 30px; font-size: 11px; padding: 0 9px; }
+.topbar-right .icon-btn { width: 30px; height: 30px; }
+.mobile-brand { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 650; letter-spacing: -0.03em; padding: 0; border: 0; background: none; color: inherit; font-family: inherit; cursor: pointer; }
+.mobile-brand em { font-style: normal; color: var(--accent); }
+.mobile-brand .brand-mark { width: 27px; height: 27px; border-radius: 8px; }
+.mobile-brand .brand-mark svg { width: 16px; height: 16px; }
+
+.main-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 30px 36px 70px; scroll-behavior: smooth; }
+.content { max-width: 1080px; margin: 0 auto; }
+
+/* ================================================================== empty view */
+.empty-view { max-width: 900px; margin: 3vh auto 0; padding-bottom: 40px; animation: rise 0.45s var(--ease) both; }
+.empty-top { max-width: 660px; }
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 25px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.pill::before { content: ""; width: 5px; height: 5px; border-radius: 99px; background: var(--accent); box-shadow: 0 0 8px rgba(201, 247, 118, 0.65); }
+.empty-view h1 {
+  margin: 18px 0 12px;
+  font-size: clamp(34px, 5vw, 52px);
+  font-weight: 640;
+  line-height: 0.99;
+  letter-spacing: -0.055em;
+  color: #f2f6eb;
+}
+.empty-view h1 em { font-style: normal; color: var(--accent); }
+.empty-lede { max-width: 540px; font-size: 14px; line-height: 1.65; color: var(--text-dim); }
+.empty-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.empty-actions .btn { min-height: 37px; padding: 0 15px; font-size: 12.5px; }
+.flow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 40px 0 30px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(400px 130px at 24% 50%, rgba(201, 247, 118, 0.055), transparent 70%),
+    rgba(255, 255, 255, 0.018);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  overflow-x: auto;
+}
+.flow-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(8, 9, 11, 0.7);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.flow-node svg { width: 13px; height: 13px; opacity: 0.65; }
+.flow-node.gateway { color: #eff7e2; border-color: rgba(201, 247, 118, 0.24); background: rgba(201, 247, 118, 0.06); box-shadow: 0 0 30px -10px rgba(201, 247, 118, 0.35); }
+.flow-node.gateway .flow-mark { width: 15px; height: 15px; color: var(--accent); }
+.flow-node.gateway b { font-weight: 600; }
+.flow-line { position: relative; flex: 1; min-width: 24px; height: 1px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06)); }
+.flow-line::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(201, 247, 118, 0.7);
+  animation: travel 2.6s var(--ease) infinite;
+}
+@keyframes travel { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: calc(100% - 5px); opacity: 0; } }
+.flow-targets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.target-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.target-chip.live { border-style: solid; border-color: rgba(201, 247, 118, 0.24); color: #d8ffa3; background: rgba(201, 247, 118, 0.06); }
+.empty-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.step {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.018);
+}
+.step-num { font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; color: #6d7668; }
+.step h3 { margin: 10px 0 5px; font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+.step p { font-size: 11px; line-height: 1.55; color: var(--muted); }
+.step code { font-size: 10px; color: #cde4b0; background: rgba(201, 247, 118, 0.07); padding: 1px 4px; border-radius: 3px; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+/* ================================================================ server head */
+.server-view { animation: rise 0.32s var(--ease) both; }
+.server-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 22px; flex-wrap: wrap; }
+.server-identity { display: flex; align-items: flex-start; gap: 13px; min-width: 0; }
+.head-dot { margin-top: 9px; }
+.server-eyebrow { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); }
+.server-eyebrow .sep { color: #3d4438; }
+.server-head h1 {
+  margin: 5px 0 3px;
+  font-size: 29px;
+  font-weight: 640;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  color: #f2f6eb;
+  overflow-wrap: anywhere;
+}
+.head-target { max-width: 620px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.head-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 4px; }
+.head-actions .btn { min-height: 31px; font-size: 11.5px; }
+.head-actions .icon-btn { width: 31px; height: 31px; }
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 16px;
+  padding: 11px 13px;
+  border: 1px solid rgba(255, 129, 147, 0.24);
+  border-radius: 11px;
+  background: var(--danger-soft);
+  color: #ffc1c9;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.alert svg { width: 14px; height: 14px; flex: none; margin-top: 1px; color: var(--danger); }
+.alert code { color: #ffd7dc; background: rgba(255, 129, 147, 0.1); padding: 1px 4px; border-radius: 4px; }
+.alert.info { border-color: rgba(141, 220, 255, 0.2); background: rgba(141, 220, 255, 0.06); color: #bce8fb; }
+.alert.info svg { color: var(--sky); }
+
+/* ====================================================================== tabs */
+.tabs-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 24px; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 13px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition: color 0.15s var(--ease);
+}
+.tab:hover { color: var(--text-dim); }
+.tab.active { color: var(--text); }
+.tab.active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(201, 247, 118, 0.5);
+}
+.tab-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 8.5px;
+}
+.tab.active .tab-badge { color: #d9ffa1; background: rgba(201, 247, 118, 0.1); }
+.tabs-meta { display: flex; align-items: center; gap: 8px; flex: none; padding-bottom: 8px; font-family: var(--mono); font-size: 9px; color: var(--muted); white-space: nowrap; }
+
+.tab-panel { padding-top: 22px; animation: fadein 0.2s var(--ease) both; }
+
+/* ===================================================================== tools */
+.panel-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 14px; flex-wrap: wrap; }
+.panel-bar h2 { font-size: 14px; font-weight: 600; letter-spacing: -0.015em; color: var(--text); }
+.panel-bar p { margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+.panel-bar p code { color: #c9dfa9; font-size: 10.5px; background: rgba(201, 247, 118, 0.06); padding: 1px 5px; border-radius: 4px; }
+.panel-tools { display: flex; align-items: center; gap: 8px; }
+.mini-search { position: relative; }
+.mini-search svg { position: absolute; left: 9px; top: 50%; width: 12px; height: 12px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.mini-search input { width: 190px; height: 31px; padding: 0 10px 0 28px; font-family: var(--font); font-size: 11px; background: rgba(255, 255, 255, 0.025); }
+.tool-list { display: flex; flex-direction: column; gap: 8px; }
+.tool-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.032), rgba(255, 255, 255, 0.012));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+.tool-card:hover { border-color: var(--line-strong); background: linear-gradient(180deg, rgba(255, 255, 255, 0.042), rgba(255, 255, 255, 0.016)); }
+.tool-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.tool-name { font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: #eaf1df; overflow-wrap: anywhere; }
+.tool-name .prefix { color: #76806e; font-weight: 500; }
+.tool-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.tool-actions .chev { transition: transform 0.18s var(--ease); }
+.tool-card.open .tool-actions .chev { transform: rotate(180deg); }
+.tool-desc { margin-top: 5px; font-size: 11.5px; line-height: 1.55; color: var(--text-dim); max-width: 780px; }
+.tool-desc.empty { color: #61695c; font-style: italic; }
+.tool-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.type-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid rgba(141, 220, 255, 0.14);
+  border-radius: 4px;
+  background: rgba(141, 220, 255, 0.055);
+  color: #9ad8f2;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.type-chip.req { border-color: rgba(201, 247, 118, 0.2); background: rgba(201, 247, 118, 0.06); color: #cbe998; }
+.count-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  white-space: nowrap;
+}
+.tool-schema { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--line); }
+.schema-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 190px) auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.055);
+}
+.schema-row:last-of-type { border-bottom: 0; }
+.schema-name { font-family: var(--mono); font-size: 10.5px; color: #dfe8d2; overflow-wrap: anywhere; }
+.schema-required { margin-left: 5px; color: var(--accent); font-size: 10px; }
+.schema-desc { font-size: 10.5px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.schema-none { padding: 10px 0 4px; font-size: 10.5px; color: var(--muted); }
+.schema-raw { margin-top: 8px; }
+.schema-raw summary {
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6a7364;
+  padding: 4px 0;
+  list-style: none;
+}
+.schema-raw summary::-webkit-details-marker { display: none; }
+.schema-raw summary::before { content: "+ "; color: var(--accent); }
+.schema-raw[open] summary::before { content: "− "; }
+.schema-raw pre {
+  margin: 6px 0 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(3, 4, 5, 0.6);
+  color: #a9c0b8;
+  font-size: 10px;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.empty-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 240px;
+  padding: 34px 20px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.012);
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+}
+.empty-icon svg { width: 19px; height: 19px; }
+.empty-panel h3 { font-size: 13px; font-weight: 600; color: var(--text-dim); }
+.empty-panel p { max-width: 430px; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+.empty-panel .btn { margin-top: 6px; }
+.empty-panel.search-empty { min-height: 150px; }
+
+/* ================================================================ playground */
+.pg-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); gap: 14px; align-items: start; }
+.pg-form, .pg-result { padding: 16px; }
+.pg-form { display: flex; flex-direction: column; gap: 13px; }
+.pg-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pg-label > span { font-size: 10.5px; font-weight: 600; letter-spacing: 0.055em; text-transform: uppercase; color: var(--text-dim); }
+.pg-label .mini-btn { height: 22px; }
+.pg-tool-meta { min-height: 17px; font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+.pg-tool-meta code { color: #c9dfa9; }
+.pg-args { min-height: 230px; height: 230px; font-size: 11.5px; line-height: 1.65; tab-size: 2; }
+.pg-actions { display: flex; align-items: center; gap: 10px; }
+.pg-actions .btn { min-height: 33px; }
+.pg-hint { font-family: var(--mono); font-size: 8.5px; color: #5b6357; letter-spacing: 0.03em; }
+.pg-error { padding: 9px 11px; border: 1px solid rgba(255, 129, 147, 0.25); border-radius: 8px; background: var(--danger-soft); color: #ffb9c2; font-size: 11px; line-height: 1.5; }
+.pg-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 11px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.pg-result-title { display: flex; align-items: center; gap: 8px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.055em; text-transform: uppercase; color: var(--text-dim); }
+.pg-elapsed { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+.result-body { min-height: 230px; display: flex; flex-direction: column; gap: 9px; }
+.result-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 230px;
+  text-align: center;
+  color: #5c6457;
+}
+.result-empty svg { width: 22px; height: 22px; opacity: 0.5; margin-bottom: 3px; }
+.result-empty p { font-size: 11px; }
+.result-status { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-family: var(--mono); font-size: 9.5px; color: var(--text-dim); background: rgba(255, 255, 255, 0.022); }
+.result-status.ok { border-color: rgba(201, 247, 118, 0.18); background: rgba(201, 247, 118, 0.045); color: #d6f5a6; }
+.result-status.bad { border-color: rgba(255, 129, 147, 0.22); background: var(--danger-soft); color: #ffb9c2; }
+.result-block { border: 1px solid var(--line); border-radius: 9px; background: rgba(4, 5, 6, 0.5); overflow: hidden; }
+.result-block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.018); font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.result-block pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 360px;
+  overflow: auto;
+  font-size: 11px;
+  line-height: 1.65;
+  color: #cbd8c2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.result-block img { display: block; max-width: 100%; height: auto; margin: 10px; border-radius: 6px; }
+.result-raw { margin-top: 2px; }
+.result-raw summary { cursor: pointer; font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.07em; text-transform: uppercase; color: #626a5e; list-style: none; padding: 4px 0; }
+.result-raw summary::-webkit-details-marker { display: none; }
+.result-raw summary::before { content: "+ "; color: var(--accent); }
+.result-raw[open] summary::before { content: "− "; }
+.result-raw pre { margin: 4px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(3, 4, 5, 0.6); font-size: 9.5px; line-height: 1.6; color: #9db3a9; max-height: 280px; overflow: auto; }
+
+/* ==================================================================== config */
+.config-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.config-card, .meta-card { padding: 16px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+.card-head h2 { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; letter-spacing: 0.055em; text-transform: uppercase; color: var(--text-dim); }
+.card-head h2 svg { width: 13px; height: 13px; opacity: 0.55; }
+.config-pre {
+  margin: 0;
+  padding: 14px;
+  max-height: 400px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(3, 4, 5, 0.62);
+  color: #b5ccb8;
+  font-size: 10.5px;
+  line-height: 1.7;
+  tab-size: 2;
+}
+.config-actions { display: flex; align-items: center; gap: 7px; margin-top: 12px; flex-wrap: wrap; }
+.config-actions .btn { min-height: 31px; font-size: 11px; }
+.meta-list { display: flex; flex-direction: column; }
+.meta-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.055); }
+.meta-row:last-child { border-bottom: 0; }
+.meta-label { flex: none; font-size: 10px; font-weight: 550; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); padding-top: 1px; }
+.meta-value { min-width: 0; text-align: right; font-family: var(--mono); font-size: 10.5px; color: var(--text-dim); overflow-wrap: anywhere; }
+.meta-value .badge { height: 19px; font-size: 8.5px; }
+.meta-note { margin-top: 12px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 255, 255, 0.02); font-size: 10.5px; line-height: 1.55; color: var(--muted); }
+.meta-note code { color: #c4d9ad; font-size: 10px; }
+
+/* ====================================================================== logs */
+.log-scrim { z-index: 70; }
+.log-scrim.show { opacity: 1; pointer-events: auto; }
+.log-drawer {
+  position: fixed;
+  z-index: 75;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(540px, 100vw);
+  border-left: 1px solid var(--line-strong);
+  background: linear-gradient(180deg, rgba(12, 14, 16, 0.985), rgba(8, 9, 11, 0.99));
+  box-shadow: -30px 0 80px -20px rgba(0, 0, 0, 0.7);
+  transform: translateX(102%);
+  transition: transform 0.22s var(--ease);
+}
+.log-drawer.open { transform: none; }
+.log-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 16px; border-bottom: 1px solid var(--line); }
+.log-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.log-title h2 { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+.log-live { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 8px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent); }
+.log-live::before { content: ""; width: 5px; height: 5px; border-radius: 99px; background: var(--accent); box-shadow: 0 0 8px rgba(201, 247, 118, 0.7); animation: dotPulse 1.8s ease-in-out infinite; }
+.log-live.paused { color: var(--warn); }
+.log-live.paused::before { background: var(--warn); box-shadow: none; animation: none; }
+.log-controls { display: flex; align-items: center; gap: 2px; }
+.log-filters { display: flex; align-items: center; gap: 7px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.log-filters select { width: 116px; height: 29px; padding: 0 24px 0 9px; font-size: 10px; }
+.log-filters input { height: 29px; font-family: var(--font); font-size: 10.5px; }
+.log-count { margin-left: auto; flex: none; font-family: var(--mono); font-size: 8.5px; color: var(--muted); }
+.log-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px 20px; }
+.log-entry {
+  display: grid;
+  grid-template-columns: 52px 40px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 5px;
+  border-radius: 5px;
+  font-size: 10.5px;
+}
+.log-entry:hover { background: rgba(255, 255, 255, 0.028); }
+.log-time { font-family: var(--mono); font-size: 8.5px; color: #596156; }
+.log-level { justify-self: start; font-family: var(--mono); font-size: 7.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 1px 4px; border-radius: 3px; color: #9aa394; background: rgba(255, 255, 255, 0.05); }
+.log-level.info { color: #b8d7a0; background: rgba(201, 247, 118, 0.07); }
+.log-level.warn { color: #ffd88d; background: rgba(255, 207, 112, 0.09); }
+.log-level.error { color: #ffa7b3; background: rgba(255, 129, 147, 0.1); }
+.log-level.debug { color: #8b9487; }
+.log-message { min-width: 0; line-height: 1.5; color: #b3bcac; overflow-wrap: anywhere; }
+.log-source { margin-right: 6px; font-family: var(--mono); font-size: 9px; color: #7f9a8e; }
+.log-message.error { color: #f0b4bc; }
+.log-empty { padding: 50px 20px; text-align: center; font-size: 11px; color: #5c6457; }
+.log-foot { padding: 10px 16px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 8.5px; color: #525a4f; display: flex; justify-content: space-between; gap: 10px; }
+
+/* ==================================================================== scrims */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(3, 4, 6, 0.6);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease);
+}
+.sidebar-open .sidebar-scrim { opacity: 1; pointer-events: auto; }
+
+/* ==================================================================== dialogs */
+.dialog {
+  width: min(640px, calc(100vw - 28px));
+  max-height: min(88dvh, 880px);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 19px;
+  background: #0c0e10;
+  color: var(--text);
+  box-shadow: 0 40px 120px -20px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  overflow: hidden;
+}
+.dialog[open] { display: flex; flex-direction: column; animation: dialogIn 0.2s var(--ease) both; }
+.dialog::backdrop { background: rgba(3, 4, 6, 0.68); backdrop-filter: blur(5px); animation: fadein 0.2s var(--ease) both; }
+.dialog.sm { width: min(430px, calc(100vw - 28px)); }
+.dialog.wide { width: min(700px, calc(100vw - 28px)); }
+@keyframes dialogIn { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+.dialog-form { display: flex; flex-direction: column; min-height: 0; max-height: inherit; }
+.dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 19px 21px 15px; border-bottom: 1px solid var(--line); flex: none; }
+.dialog-head h2 { margin-top: 5px; font-size: 19px; font-weight: 640; letter-spacing: -0.035em; color: #f0f4e9; }
+.dialog-body { padding: 18px 21px 20px; overflow-y: auto; min-height: 0; }
+.dialog-lede { margin-bottom: 16px; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+.dialog-lede code { color: #cde4b0; font-size: 10.5px; background: rgba(201, 247, 118, 0.07); padding: 1px 4px; border-radius: 4px; }
+.dialog-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 13px 21px; border-top: 1px solid var(--line); background: rgba(255, 255, 255, 0.014); flex: none; }
+.dialog-foot .btn { min-height: 33px; }
+.dialog-foot .spacer { flex: 1; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+.form-stack { display: flex; flex-direction: column; gap: 13px; }
+.form-error { margin-top: 2px; padding: 9px 11px; border: 1px solid rgba(255, 129, 147, 0.26); border-radius: 8px; background: var(--danger-soft); color: #ffb4be; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.segmented { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, 0.24); width: fit-content; max-width: 100%; }
+.segmented label { position: relative; cursor: pointer; }
+.segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.segmented span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 72px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.segmented label:hover span { color: var(--text-dim); background: rgba(255, 255, 255, 0.035); }
+.segmented input:checked + span {
+  color: #eaffc9;
+  background: rgba(201, 247, 118, 0.09);
+  border-color: rgba(201, 247, 118, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.segmented input:focus-visible + span { outline: 2px solid rgba(201, 247, 118, 0.72); outline-offset: 1px; }
+.transport-fields, .mode-fields, .auth-fields { display: flex; flex-direction: column; gap: 13px; }
+.probe-row { display: flex; align-items: stretch; gap: 8px; }
+.probe-row input { flex: 1; min-width: 0; }
+.probe-row .btn { flex: none; min-height: 38px; padding: 0 13px; }
+.probe-result {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.probe-result.ok { border-color: rgba(201, 247, 118, 0.22); background: rgba(201, 247, 118, 0.05); }
+.probe-result.auth { border-color: rgba(255, 207, 112, 0.24); background: rgba(255, 207, 112, 0.05); }
+.probe-result.error { border-color: rgba(255, 129, 147, 0.26); background: var(--danger-soft); color: #ffb4be; }
+.probe-result b { color: var(--text); font-weight: 600; }
+.probe-result .probe-detail { display: block; margin-top: 3px; color: var(--muted); }
+.probe-result code { color: #dbe9c7; background: rgba(255, 255, 255, 0.05); padding: 0 3px; border-radius: 3px; }
+.srv-auth-section { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid rgba(255, 207, 112, 0.22); border-radius: 10px; background: rgba(255, 207, 112, 0.04); }
+.srv-auth-section[hidden] { display: none; }
+.advanced { border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.014); }
+.advanced > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.advanced > summary::-webkit-details-marker { display: none; }
+.advanced > summary::before { content: "+"; color: var(--accent); font-size: 12px; line-height: 1; }
+.advanced[open] > summary::before { content: "−"; }
+.advanced > div { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 12px; }
+.code-block { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: rgba(3, 4, 5, 0.55); }
+.code-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.code-block pre { margin: 0; padding: 12px 14px; max-height: 250px; overflow: auto; font-size: 10.5px; line-height: 1.7; color: #c2d4bb; white-space: pre; }
+.code-block + .code-block { margin-top: 12px; }
+.fact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); }
+.fact { min-width: 0; padding: 9px 11px; background: #0a0c0e; }
+.fact span { display: block; margin-bottom: 3px; font-family: var(--mono); font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.fact code { display: block; font-size: 9.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hint-list { margin: 14px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.hint-list li { position: relative; padding-left: 15px; font-size: 11px; line-height: 1.55; color: var(--muted); }
+.hint-list li::before { content: "→"; position: absolute; left: 0; color: var(--accent); font-size: 10px; }
+.confirm-body { padding: 22px 21px 6px; }
+.confirm-body p { font-size: 12px; line-height: 1.65; color: var(--text-dim); }
+.confirm-body strong { color: var(--text); font-weight: 600; }
+.confirm-body code { color: #ffd3d8; background: rgba(255, 129, 147, 0.08); padding: 1px 4px; border-radius: 4px; }
+.setup-card { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.032), rgba(255, 255, 255, 0.012)); }
+.setup-card.ready { border-color: rgba(201, 247, 118, 0.24); background: linear-gradient(180deg, rgba(201, 247, 118, 0.055), rgba(255, 255, 255, 0.012)); }
+.setup-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.setup-title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.setup-title-wrap h3 { font-size: 13px; font-weight: 620; letter-spacing: -0.01em; color: var(--text); }
+.setup-kv-list { display: flex; flex-direction: column; gap: 10px; }
+.setup-kv { border: 1px solid var(--line); border-radius: 9px; background: rgba(3, 4, 5, 0.62); overflow: hidden; }
+.setup-kv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.setup-kv-actions { display: flex; align-items: center; gap: 4px; }
+.setup-kv-val { display: block; padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: #e8f5d6; overflow-wrap: anywhere; user-select: all; }
+.setup-local-box { display: flex; flex-direction: column; gap: 10px; }
+.setup-local-box p { font-size: 11.5px; line-height: 1.55; color: var(--text-dim); }
+.setup-local-box code { color: #cde4b0; background: rgba(201, 247, 118, 0.07); padding: 1px 4px; border-radius: 4px; }
+.setup-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.setup-details { margin-top: 14px; }
+.btn.quick-setup { color: #e2ffae; border-color: rgba(201, 247, 118, 0.24); background: rgba(201, 247, 118, 0.07); }
+.btn.quick-setup:hover { background: rgba(201, 247, 118, 0.13); border-color: rgba(201, 247, 118, 0.4); }
+
+/* ============================================================ client sessions */
+.icon-btn.clients-btn { position: relative; }
+.clients-count { position: absolute; top: -5px; right: -5px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: #0b0e08; font-family: var(--mono); font-size: 8.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.clients-count[hidden] { display: none; }
+.client-list, .client-events { display: flex; flex-direction: column; gap: 6px; }
+.client-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: rgba(3, 4, 5, 0.55); }
+.client-row .dot { flex: none; }
+.client-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.client-name { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.client-meta { font-family: var(--mono); font-size: 9px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+.client-transport { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); border: 1px solid rgba(201, 247, 118, 0.22); border-radius: 5px; padding: 2px 5px; }
+.client-empty { padding: 14px; text-align: center; font-size: 11.5px; color: var(--muted); border: 1px dashed var(--line); border-radius: 9px; }
+.client-events-head { margin: 16px 0 8px; font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.client-event { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--text-dim); }
+.client-event:last-child { border-bottom: 0; }
+.client-event .when { margin-left: auto; font-family: var(--mono); font-size: 9px; color: var(--muted); }
+.client-event .kind { font-family: var(--mono); font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+.client-event.connected .kind { color: var(--accent); }
+.client-event.disconnected .kind { color: var(--sky); }
+
+/* ==================================================================== toasts */
+.toasts { position: fixed; z-index: 95; bottom: 16px; right: 16px; display: flex; flex-direction: column; gap: 7px; width: min(370px, calc(100vw - 32px)); pointer-events: none; }
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-left: 2px solid var(--accent);
+  border-radius: 10px;
+  background: rgba(15, 17, 20, 0.96);
+  color: #dfe6d6;
+  font-size: 11.5px;
+  line-height: 1.5;
+  box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.8);
+  animation: toastIn 0.22s var(--ease) both;
+  pointer-events: auto;
+  overflow-wrap: anywhere;
+}
+.toast.out { animation: toastOut 0.18s var(--ease) both; }
+.toast svg { width: 14px; height: 14px; flex: none; margin-top: 1px; color: var(--accent); }
+.toast.error { border-left-color: var(--danger); }
+.toast.error svg { color: var(--danger); }
+.toast.info { border-left-color: var(--sky); }
+.toast.info svg { color: var(--sky); }
+@keyframes toastIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@keyframes toastOut { to { opacity: 0; transform: translateX(12px); } }
+
+/* ====================================================================== boot */
+.boot { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; background: radial-gradient(700px 420px at 50% 38%, rgba(201, 247, 118, 0.06), transparent 65%), var(--bg); }
+.boot-inner { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 30px; }
+.boot-title { margin-top: 4px; font-size: 19px; font-weight: 650; letter-spacing: -0.04em; color: #f1f6e8; }
+.boot-title em { font-style: normal; color: var(--accent); }
+.boot-status { font-family: var(--mono); font-size: 10px; color: var(--muted); max-width: 460px; line-height: 1.6; }
+.boot .spinner { margin-top: 6px; }
+.boot .btn { margin-top: 6px; }
+
+/* ====================================================================== gate */
+.gate { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; padding: 20px; background: radial-gradient(700px 420px at 50% 30%, rgba(201, 247, 118, 0.07), transparent 65%), var(--bg); }
+.gate-card { width: min(400px, 100%); padding: 26px; border: 1px solid var(--line-strong); border-radius: 20px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015)); box-shadow: 0 40px 100px -25px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+.gate-card .brand { margin-bottom: 20px; }
+.gate-card h1 { font-size: 22px; font-weight: 640; letter-spacing: -0.04em; }
+.gate-card p { margin: 7px 0 16px; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+.gate-card input { margin-bottom: 9px; }
+.gate-card .btn { margin-top: 2px; min-height: 36px; }
+
+/* ================================================================ responsive */
+.only-desktop { display: flex; }
+.server-id, .server-name { display: block; }
+.check-field { padding-top: 19px; }
+@media (max-width: 1180px) {
+  .main-scroll { padding: 26px 26px 60px; }
+  .topbar { padding: 0 20px; }
+}
+@media (max-width: 1000px) {
+  .app { grid-template-columns: 264px minmax(0, 1fr); }
+  .pg-grid, .config-grid { grid-template-columns: 1fr; }
+  .pg-args { height: 190px; min-height: 190px; }
+}
+@media (max-width: 900px) {
+  .only-mobile { display: inline-flex !important; }
+  .only-desktop { display: none !important; }
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar {
+    position: fixed;
+    z-index: 65;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 300px;
+    max-width: 86vw;
+    transform: translateX(-103%);
+    transition: transform 0.23s var(--ease);
+    box-shadow: 30px 0 80px -20px rgba(0, 0, 0, 0.7);
+  }
+  .sidebar-open .sidebar { transform: none; }
+  .topbar { height: 54px; padding: 0 16px; gap: 10px; }
+  .sidebar .brand-row { padding-top: 0; }
+  .main-scroll { padding: 22px 18px 56px; }
+  .empty-view { margin-top: 1vh; }
+  .empty-view h1 { font-size: clamp(30px, 7vw, 44px); }
+  .server-head h1 { font-size: 25px; }
+}
+@media (max-width: 720px) {
+  .empty-steps { grid-template-columns: 1fr; }
+  .flow { flex-wrap: wrap; }
+  .flow-line { min-width: 30px; }
+  .server-head { gap: 14px; }
+  .head-actions { width: 100%; padding-top: 2px; }
+  .server-eyebrow { flex-wrap: wrap; }
+  .tabs-row { flex-direction: column; align-items: stretch; gap: 4px; }
+  .tabs { width: 100%; }
+  .tabs-meta { display: none; }
+  .panel-bar { align-items: stretch; }
+  .mini-search input { width: 100%; }
+  .panel-tools { width: 100%; }
+  .mini-search { flex: 1; }
+  .schema-row { grid-template-columns: minmax(90px, 1fr) auto; }
+  .schema-row .schema-desc { grid-column: 1 / -1; }
+  .form-grid { grid-template-columns: 1fr; }
+  .fact-grid { grid-template-columns: 1fr; }
+  .dialog { width: calc(100vw - 20px); max-height: 90dvh; }
+  .pg-actions { flex-wrap: wrap; }
+  .config-actions .btn { flex: 1; }
+  .topbar-right .btn span { display: none; }
+  .topbar-right .btn { padding: 0 8px; }
+  .log-entry { grid-template-columns: 46px 38px minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .dialog {
+    width: 100vw;
+    max-width: 100vw;
+    margin: 0;
+    position: fixed;
+    inset: auto 0 0 0;
+    border-radius: 19px 19px 0 0;
+    max-height: 92dvh;
+    border-bottom: 0;
+  }
+  .dialog[open] { animation-name: sheetIn; }
+  @keyframes sheetIn { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+  .dialog-head, .dialog-body, .dialog-foot { padding-left: 17px; padding-right: 17px; }
+  .server-head h1 { font-size: 22px; }
+  .head-actions .btn { flex: 1; }
+  .head-actions .icon-btn { flex: none; }
+  .head-actions { gap: 5px; }
+  .empty-actions .btn { flex: 1; }
+  .tablet-hide { display: none; }
+  .log-drawer { width: 100%; border-left: 0; }
+  .log-filters select { width: 100px; }
+  .toasts { bottom: 10px; right: 10px; width: calc(100vw - 20px); }
+  .meta-row { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+<!-- boot -->
+<div class="boot" id="boot">
+  <div class="boot-inner">
+    <div class="brand-mark xl" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none">
+        <circle cx="6.4" cy="12" r="2.5" fill="currentColor"/>
+        <circle cx="17.6" cy="6.8" r="2.1" fill="currentColor"/>
+        <circle cx="17.6" cy="17.2" r="2.1" fill="currentColor"/>
+        <path d="M8.6 10.9l7-3.1M8.6 13.1l7 3.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="boot-title">Trans<em>mcp</em></div>
+    <div class="boot-status" id="bootMsg">Starting the gateway console…</div>
+    <div class="spinner" id="bootSpinner"></div>
+    <button class="btn" id="bootRetry" type="button" hidden>Retry connection</button>
+  </div>
+</div>
+
+<!-- token gate -->
+<div class="gate" id="gate" hidden>
+  <form class="gate-card" id="gateForm">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <circle cx="6.4" cy="12" r="2.5" fill="currentColor"/>
+          <circle cx="17.6" cy="6.8" r="2.1" fill="currentColor"/>
+          <circle cx="17.6" cy="17.2" r="2.1" fill="currentColor"/>
+          <path d="M8.6 10.9l7-3.1M8.6 13.1l7 3.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">Trans<em>mcp</em></div>
+        <div class="brand-sub">gateway console</div>
+      </div>
+    </div>
+    <h1>Dashboard locked</h1>
+    <p>This gateway was started with a dashboard token. Paste it below to unlock the console.</p>
+    <input type="password" id="gateToken" placeholder="Dashboard token" autocomplete="current-password" aria-label="Dashboard token">
+    <div class="form-error" id="gateError" hidden></div>
+    <button class="btn primary wide" type="submit">Unlock dashboard</button>
+  </form>
+</div>
+
+<!-- app -->
+<div class="app" id="app" hidden>
+  <aside class="sidebar" id="sidebar" aria-label="Server navigation">
+    <div class="brand-row">
+      <button class="brand brand-home" id="sideBrandHome" type="button" title="Back to dashboard" aria-label="Back to dashboard">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle cx="6.4" cy="12" r="2.5" fill="currentColor"/>
+            <circle cx="17.6" cy="6.8" r="2.1" fill="currentColor"/>
+            <circle cx="17.6" cy="17.2" r="2.1" fill="currentColor"/>
+            <path d="M8.6 10.9l7-3.1M8.6 13.1l7 3.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Trans<em>mcp</em></span>
+          <span class="brand-sub">gateway console</span>
+        </span>
+      </button>
+      <button class="icon-btn only-mobile" id="closeSidebar" type="button" aria-label="Close menu">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+
+    <nav class="side-nav" aria-label="Primary">
+      <button class="side-nav-item" id="dashboardNav" type="button" aria-current="page">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 7.1L8 2.6l5.4 4.5V13a.9.9 0 01-.9.9H3.5a.9.9 0 01-.9-.9V7.1z"/><path d="M6.3 13.9V9.6h3.4v4.3"/></svg>
+        <span>Dashboard</span>
+        <span class="side-nav-hint">overview</span>
+      </button>
+    </nav>
+
+    <div class="pulse-card">
+      <span class="dot connected" id="gwDot"></span>
+      <div class="pulse-body">
+        <div class="pulse-title"><span id="gwTitle">Gateway</span><span class="live-tag" id="liveTag">live</span></div>
+        <div class="pulse-sub" id="gwSub">starting…</div>
+      </div>
+      <button class="icon-btn" id="sidebarLogsBtn" type="button" title="Live logs" aria-label="Open live logs">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="12" height="9" rx="1.6"/><path d="M4.7 6.6l1.5 1.4-1.5 1.4M8.3 9.4h3"/></svg>
+      </button>
+    </div>
+
+    <div class="side-head">
+      <span class="side-label">Servers <span class="side-count" id="serverCount">0</span></span>
+      <button class="icon-btn accent" id="addBtn" type="button" title="Add an MCP server" aria-label="Add an MCP server">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+      </button>
+    </div>
+
+    <div class="search">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L14 14" stroke-linecap="round"/></svg>
+      <input type="search" id="serverSearch" placeholder="Filter servers" autocomplete="off" aria-label="Filter servers">
+    </div>
+
+    <div class="server-list" id="serverList" role="list"></div>
+    <div class="side-empty" id="sideEmpty" hidden>No servers yet.<br>Add one to get started.</div>
+
+    <div class="side-footer">
+      <div class="side-footer-row">
+        <button class="btn" id="claudeBtn" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M6.4 9.6l3.2-3.2M5.1 7.1l-.8.8a2.4 2.4 0 003.4 3.4l.8-.8M10.9 8.9l.8-.8a2.4 2.4 0 00-3.4-3.4l-.8.8"/></svg>
+          <span>Quick setup</span>
+        </button>
+        <button class="btn" id="logsBtn" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="12" height="9" rx="1.6"/><path d="M4.7 6.6l1.5 1.4-1.5 1.4M8.3 9.4h3"/></svg>
+          <span>Logs</span>
+        </button>
+      </div>
+      <div class="version-line">
+        <span id="versionLabel">v0.1.0</span>
+        <span id="nodeLabel">node</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="scrim sidebar-scrim" id="sidebarScrim"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="menuBtn" type="button" aria-label="Open menu">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
+      </button>
+      <button class="mobile-brand only-mobile" id="mobileBrandHome" type="button" aria-label="Back to dashboard" title="Back to dashboard">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle cx="6.4" cy="12" r="2.5" fill="currentColor"/>
+            <circle cx="17.6" cy="6.8" r="2.1" fill="currentColor"/>
+            <circle cx="17.6" cy="17.2" r="2.1" fill="currentColor"/>
+            <path d="M8.6 10.9l7-3.1M8.6 13.1l7 3.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span>Trans<em>mcp</em></span>
+      </button>
+      <div class="topbar-left only-desktop">
+        <div class="crumbs">
+          <button class="crumb-root" id="crumbHome" type="button" title="Back to dashboard">gateway</button>
+          <span class="crumb-sep">/</span>
+          <span class="crumb-current" id="crumbCurrent">overview</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="live-tag" id="topLive">live</span>
+        <button class="icon-btn clients-btn" id="clientsBtn" type="button" title="Connected AI clients" aria-label="Connected AI clients">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 4.1V2.8c0-.5.4-.9.9-.9h1.8c.5 0 .9.4.9.9v1.3"/><rect x="3.4" y="4.1" width="9.2" height="6.2" rx="1.5"/><path d="M6.2 10.3v1.3M9.8 10.3v1.3M8 10.3v2.5"/></svg>
+          <span class="clients-count" id="clientsCount" hidden>0</span>
+        </button>
+        <button class="icon-btn" id="topLogsBtn" type="button" title="Live logs" aria-label="Open live logs">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="12" height="9" rx="1.6"/><path d="M4.7 6.6l1.5 1.4-1.5 1.4M8.3 9.4h3"/></svg>
+        </button>
+        <button class="btn quick-setup" id="topClaudeBtn" type="button" title="Quick setup for Claude, ChatGPT, and any MCP-capable AI">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M6.4 9.6l3.2-3.2M5.1 7.1l-.8.8a2.4 2.4 0 003.4 3.4l.8-.8M10.9 8.9l.8-.8a2.4 2.4 0 00-3.4-3.4l-.8.8"/></svg>
+          <span>Quick setup</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="main-scroll" id="mainScroll">
+      <div class="content">
+        <!-- empty landing -->
+        <section class="empty-view" id="emptyView">
+          <div class="empty-top">
+            <span class="pill">MCP gateway · <span id="emptyVersion">v0.1.0</span></span>
+            <h1>One connection.<br><em>Every MCP server.</em></h1>
+            <p class="empty-lede">Transmcp sits between your AI clients and your MCP fleet. Add a downstream server and its tools appear live in the same tool list — namespaced, callable, manageable.</p>
+            <div class="empty-actions">
+              <button class="btn primary" id="emptyAdd" type="button">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+                Add a server
+              </button>
+              <button class="btn quick-setup" id="emptyClaude" type="button">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M6.4 9.6l3.2-3.2M5.1 7.1l-.8.8a2.4 2.4 0 003.4 3.4l.8-.8M10.9 8.9l.8-.8a2.4 2.4 0 00-3.4-3.4l-.8.8"/></svg>
+                Quick setup
+              </button>
+            </div>
+          </div>
+
+          <div class="flow" aria-hidden="true">
+            <div class="flow-node">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M8 2.2l1.7 3.7 3.9.5-2.9 2.7.8 3.9L8 11.2 4.5 13l.8-3.9L2.4 6.4l3.9-.5L8 2.2z"/></svg>
+              AI client
+            </div>
+            <div class="flow-line"></div>
+            <div class="flow-node gateway">
+              <svg class="flow-mark" viewBox="0 0 24 24" fill="none">
+                <circle cx="6.4" cy="12" r="2.5" fill="currentColor"/>
+                <circle cx="17.6" cy="6.8" r="2.1" fill="currentColor"/>
+                <circle cx="17.6" cy="17.2" r="2.1" fill="currentColor"/>
+                <path d="M8.6 10.9l7-3.1M8.6 13.1l7 3.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <b>Transmcp</b>
+            </div>
+            <div class="flow-line"></div>
+            <div class="flow-targets" id="emptyTargets">
+              <span class="target-chip">+ downstream server</span>
+            </div>
+          </div>
+
+          <div class="empty-steps">
+            <div class="step">
+              <div class="step-num">01</div>
+              <h3>Plug in a server</h3>
+              <p>A local <code>stdio</code> command or a remote <code>http</code>/<code>sse</code> URL. Transmcp connects immediately.</p>
+            </div>
+            <div class="step">
+              <div class="step-num">02</div>
+              <h3>Tools appear live</h3>
+              <p>Every downstream tool joins your AI client's list as <code>id__tool</code>. No restart, no config edits.</p>
+            </div>
+            <div class="step">
+              <div class="step-num">03</div>
+              <h3>One place to manage</h3>
+              <p>Connect, edit, call, and watch the whole fleet from this console — or ask your AI to do it.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- server detail -->
+        <section class="server-view" id="serverView" hidden>
+          <div class="server-head">
+            <div class="server-identity">
+              <span class="dot head-dot disconnected" id="headDot"></span>
+              <div>
+                <div class="server-eyebrow">
+                  <span>server</span>
+                  <span class="sep">/</span>
+                  <span id="headId">id</span>
+                  <span class="sep">/</span>
+                  <span id="headTransport">stdio</span>
+                  <span class="sep">/</span>
+                  <span id="headToolCount">0 tools</span>
+                </div>
+                <h1 id="headName">server</h1>
+                <div class="head-target" id="headTarget"></div>
+                <div class="head-chips" id="headChips"></div>
+              </div>
+            </div>
+            <div class="head-actions">
+              <button class="btn sm" id="refreshBtn" type="button" title="Re-read the tool list from this server">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13.2 6.6a5.4 5.4 0 10.2 2.4"/><path d="M13.4 2.8v3.9H9.5"/></svg>
+                <span>Refresh</span>
+              </button>
+              <button class="btn sm" id="connectBtn" type="button">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M6.4 9.6l3.2-3.2M5.1 7.1l-.8.8a2.4 2.4 0 003.4 3.4l.8-.8M10.9 8.9l.8-.8a2.4 2.4 0 00-3.4-3.4l-.8.8"/></svg>
+                <span id="connectLabel">Disconnect</span>
+              </button>
+              <button class="btn sm" id="editBtn" type="button">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 2.9l3.3 3.3-7.4 7.4-3.7.4.4-3.7 7.4-7.4z"/></svg>
+                <span>Edit</span>
+              </button>
+              <button class="icon-btn danger" id="removeBtn" type="button" title="Remove server" aria-label="Remove server">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h9M6.3 4.5V3.2c0-.4.3-.7.7-.7h2c.4 0 .7.3.7.7v1.3M4.6 4.5l.5 8c0 .5.4.9.9.9h3.9c.5 0 .9-.4.9-.9l.5-8M6.6 7v4M9.4 7v4"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="alert" id="serverAlert" hidden>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 2.2l6 11H2l6-11z"/><path d="M8 6.3v3.1M8 11.8v.1"/></svg>
+            <div id="serverAlertText"></div>
+          </div>
+
+          <div class="tabs-row">
+            <div class="tabs" role="tablist" aria-label="Server views">
+              <button class="tab active" id="tabTools" data-tab="tools" type="button" role="tab" aria-selected="true">Tools <span class="tab-badge" id="toolsBadge">0</span></button>
+              <button class="tab" id="tabPlayground" data-tab="playground" type="button" role="tab" aria-selected="false">Playground</button>
+              <button class="tab" id="tabConfiguration" data-tab="configuration" type="button" role="tab" aria-selected="false">Configuration</button>
+            </div>
+            <div class="tabs-meta">namespaced · live for your AI</div>
+          </div>
+
+          <div class="tab-panel" id="panel-tools" role="tabpanel" aria-labelledby="tabTools">
+            <div class="panel-bar">
+              <div>
+                <h2>Bridged tools</h2>
+                <p>Your AI client calls these as <code id="toolsPrefix">id__tool</code>. Schemas are passed through untouched.</p>
+              </div>
+              <div class="panel-tools">
+                <div class="mini-search">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L14 14" stroke-linecap="round"/></svg>
+                  <input type="search" id="toolSearch" placeholder="Filter tools" autocomplete="off" aria-label="Filter tools">
+                </div>
+              </div>
+            </div>
+            <div class="tool-list" id="toolList"></div>
+            <div class="empty-panel" id="toolsEmpty" hidden>
+              <div class="empty-icon">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h12M4 10h12M4 14.5h8"/></svg>
+              </div>
+              <h3 id="toolsEmptyTitle">No tools yet</h3>
+              <p id="toolsEmptyText">Connect this server to read its tool list.</p>
+              <button class="btn sm" id="toolsEmptyBtn" type="button" hidden>Connect server</button>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="panel-playground" role="tabpanel" aria-labelledby="tabPlayground" hidden>
+            <div class="pg-grid">
+              <div class="card pg-form">
+                <div class="field">
+                  <label for="pgTool">Tool</label>
+                  <select id="pgTool" aria-label="Tool to call"></select>
+                </div>
+                <div class="pg-tool-meta" id="pgToolMeta"></div>
+                <div class="field">
+                  <div class="pg-label"><span>Arguments · JSON</span><button class="mini-btn" id="pgReset" type="button">reset template</button></div>
+                  <textarea class="pg-args" id="pgArgs" spellcheck="false" aria-label="Tool arguments in JSON" placeholder="{ }"></textarea>
+                </div>
+                <div class="pg-error" id="pgError" hidden></div>
+                <div class="pg-actions">
+                  <button class="btn primary" id="pgRun" type="button">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5.5 4.2l6.3 3.8-6.3 3.8V4.2z"/></svg>
+                    <span id="pgRunLabel">Run tool</span>
+                  </button>
+                  <span class="pg-hint">⌘ / ctrl + ↵</span>
+                </div>
+              </div>
+              <div class="card pg-result">
+                <div class="pg-result-head">
+                  <div class="pg-result-title">Result <span class="badge" id="pgResultBadge" hidden>ok</span></div>
+                  <span class="pg-elapsed" id="pgElapsed"></span>
+                </div>
+                <div class="result-body" id="pgResultBody">
+                  <div class="result-empty">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5h13v9.5h-13z"/><path d="M3.5 8h13M7 11h6"/></svg>
+                    <p>Run a tool to see its response here.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="panel-configuration" role="tabpanel" aria-labelledby="tabConfiguration" hidden>
+            <div class="config-grid">
+              <div class="card config-card">
+                <div class="card-head">
+                  <h2>
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h6l2.5 2.5v8.5h-8.5V2.5z"/><path d="M10 2.5V5h2.5"/></svg>
+                    Stored config
+                  </h2>
+                  <button class="mini-btn copy" id="cfgCopy" type="button">copy</button>
+                </div>
+                <pre class="config-pre" id="cfgPre"></pre>
+                <div class="config-actions">
+                  <button class="btn sm" id="cfgEdit" type="button">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 2.9l3.3 3.3-7.4 7.4-3.7.4.4-3.7 7.4-7.4z"/></svg>
+                    Edit configuration
+                  </button>
+                  <button class="btn sm" id="cfgToggle" type="button">Disconnect</button>
+                  <button class="btn sm danger" id="cfgDelete" type="button">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h9M6.3 4.5V3.2c0-.4.3-.7.7-.7h2c.4 0 .7.3.7.7v1.3M4.6 4.5l.5 8c0 .5.4.9.9.9h3.9c.5 0 .9-.4.9-.9l.5-8"/></svg>
+                    Remove
+                  </button>
+                </div>
+              </div>
+              <div class="card meta-card">
+                <div class="card-head">
+                  <h2>
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="5.7"/><path d="M8 7.2v3.6M8 5.3v.1"/></svg>
+                    Connection
+                  </h2>
+                </div>
+                <div class="meta-list" id="cfgMeta"></div>
+                <div class="meta-note">Persisted to <code id="cfgPath">~/.transmcp/config.json</code>. Changes reconnect the server immediately.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- logs -->
+<div class="scrim log-scrim" id="logScrim"></div>
+<aside class="log-drawer" id="logDrawer" aria-label="Live logs" aria-hidden="true" hidden>
+  <div class="log-head">
+    <div class="log-title">
+      <h2>Live logs</h2>
+      <span class="log-live" id="logLive">live</span>
+    </div>
+    <div class="log-controls">
+      <button class="icon-btn" id="logPause" type="button" title="Pause log view" aria-label="Pause log view">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 4v8M10 4v8"/></svg>
+      </button>
+      <button class="icon-btn" id="logCopy" type="button" title="Copy visible logs" aria-label="Copy visible logs">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="8" height="8" rx="1.4"/><path d="M11 5V3.8c0-.6-.4-1-1-1H3.8c-.6 0-1 .4-1 1V10c0 .6.4 1 1 1H5"/></svg>
+      </button>
+      <button class="icon-btn" id="logClear" type="button" title="Clear logs" aria-label="Clear logs">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5h9M6.3 4.5V3.2c0-.4.3-.7.7-.7h2c.4 0 .7.3.7.7v1.3M4.6 4.5l.5 8c0 .5.4.9.9.9h3.9c.5 0 .9-.4.9-.9l.5-8"/></svg>
+      </button>
+      <button class="icon-btn" id="logClose" type="button" title="Close logs" aria-label="Close logs">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="log-filters">
+    <select id="logLevel" aria-label="Log level">
+      <option value="">all levels</option>
+      <option value="debug">debug</option>
+      <option value="info">info</option>
+      <option value="warn">warn</option>
+      <option value="error">error</option>
+    </select>
+    <input type="search" id="logFilter" placeholder="Filter messages" aria-label="Filter log messages">
+    <span class="log-count" id="logCount">0</span>
+  </div>
+  <div class="log-list" id="logList"></div>
+  <div class="log-foot"><span>stderr → dashboard</span><span>SSE stream</span></div>
+</aside>
+
+<!-- server dialog -->
+<dialog class="dialog wide" id="serverDialog">
+  <form class="dialog-form" id="serverForm" novalidate>
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow" id="serverDialogEyebrow">New connection</div>
+        <h2 id="serverDialogTitle">Add an MCP server</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close="serverDialog" aria-label="Close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <p class="dialog-lede">Give it a name and the MCP server URL. Transmcp detects the transport, authentication, and every tool by itself, then exposes them to your AI client as <code id="dialogPrefix">id__tool</code>.</p>
+      <div class="form-stack">
+        <div class="form-grid">
+          <div class="field">
+            <label for="srvName">Name <span class="opt">optional — detected when blank</span></label>
+            <input type="text" id="srvName" placeholder="Linear" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="mode-fields" data-mode="remote">
+          <div class="field">
+            <label for="srvUrl">MCP server URL</label>
+            <div class="probe-row">
+              <input type="url" id="srvUrl" placeholder="https://mcp.example.com/mcp" autocomplete="off" spellcheck="false">
+              <button class="btn" type="button" id="srvProbeBtn"><span id="srvProbeLabel">Test</span></button>
+            </div>
+            <span class="field-hint">Transport, auth, and tools are detected automatically. Nothing is saved until you add the server.</span>
+          </div>
+
+          <div class="probe-result" id="srvProbeResult" hidden></div>
+
+          <div class="srv-auth-section" id="srvAuthSection" hidden>
+          <div class="field">
+            <label for="srvAuthType">Authentication <span class="opt">detected</span></label>
+            <select id="srvAuthType">
+              <option value="">Detect automatically</option>
+              <option value="none">None</option>
+              <option value="bearer">Bearer token</option>
+              <option value="basic">Username &amp; password</option>
+              <option value="headers">Custom auth headers</option>
+              <option value="oauth">OAuth (browser sign-in)</option>
+            </select>
+          </div>
+
+          <div class="auth-fields" data-auth="none" hidden>
+            <span class="field-hint">No credentials are sent. Choose this to override a detected challenge.</span>
+          </div>
+
+          <div class="auth-fields" data-auth="bearer" hidden>
+            <div class="field">
+              <label for="srvBearer">Bearer token</label>
+              <input type="password" id="srvBearer" placeholder="token or ${MCP_TOKEN}" autocomplete="off" spellcheck="false">
+              <span class="field-hint" id="srvBearerHint">Sent as <code>Authorization: Bearer …</code>. <code>${VAR}</code> references expand at connect time.</span>
+            </div>
+          </div>
+
+          <div class="auth-fields" data-auth="basic" hidden>
+            <div class="form-grid">
+              <div class="field">
+                <label for="srvBasicUser">Username</label>
+                <input type="text" id="srvBasicUser" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="srvBasicPass">Password</label>
+                <input type="password" id="srvBasicPass" autocomplete="off">
+              </div>
+            </div>
+            <span class="field-hint" id="srvBasicHint">Sent as HTTP Basic authentication.</span>
+          </div>
+
+          <div class="auth-fields" data-auth="headers" hidden>
+            <div class="field">
+              <label for="srvAuthHeaders">Auth headers <span class="opt">KEY=VALUE per line</span></label>
+              <textarea id="srvAuthHeaders" rows="2" spellcheck="false" placeholder="X-API-Key=${MCP_API_KEY}"></textarea>
+            </div>
+          </div>
+
+          <div class="auth-fields" data-auth="oauth" hidden>
+            <div class="form-grid">
+              <div class="field">
+                <label for="srvOAuthScopes">Scopes <span class="opt">space separated</span></label>
+                <input type="text" id="srvOAuthScopes" placeholder="openid profile" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="srvOAuthClientId">Client ID <span class="opt">optional</span></label>
+                <input type="text" id="srvOAuthClientId" placeholder="auto-registered if supported" autocomplete="off" spellcheck="false">
+              </div>
+            </div>
+            <div class="field">
+              <label for="srvOAuthClientSecret">Client secret <span class="opt">optional</span></label>
+              <input type="password" id="srvOAuthClientSecret" placeholder="leave blank for public clients" autocomplete="off">
+            </div>
+            <span class="field-hint">Saving an OAuth server opens your browser to sign in. Tokens stay in the gateway config.</span>
+            <details class="advanced">
+              <summary>OAuth endpoints</summary>
+              <div>
+                <div class="field">
+                  <label for="srvOAuthAuthorize">Authorization endpoint</label>
+                  <input type="url" id="srvOAuthAuthorize" autocomplete="off" spellcheck="false" placeholder="https://auth.example.com/authorize">
+                </div>
+                <div class="field">
+                  <label for="srvOAuthToken">Token endpoint</label>
+                  <input type="url" id="srvOAuthToken" autocomplete="off" spellcheck="false" placeholder="https://auth.example.com/token">
+                </div>
+                <div class="field">
+                  <label for="srvOAuthRegister">Registration endpoint <span class="opt">optional</span></label>
+                  <input type="url" id="srvOAuthRegister" autocomplete="off" spellcheck="false" placeholder="https://auth.example.com/register">
+                </div>
+                <div class="field">
+                  <label for="srvOAuthResource">Resource <span class="opt">optional</span></label>
+                  <input type="text" id="srvOAuthResource" autocomplete="off" spellcheck="false" placeholder="https://mcp.example.com/mcp">
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+        </div>
+
+        <div class="mode-fields" data-mode="stdio" hidden>
+          <div class="field">
+            <label for="srvCommand">Command</label>
+            <input type="text" id="srvCommand" placeholder="npx" autocomplete="off" spellcheck="false">
+            <span class="field-hint">Executable to spawn. Relative paths and <code>${VAR}</code> references expand at connect time.</span>
+          </div>
+          <div class="field">
+            <label for="srvArgs">Arguments <span class="opt">one per line</span></label>
+            <textarea id="srvArgs" rows="3" spellcheck="false" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;/path/to/folder"></textarea>
+          </div>
+          <div class="field">
+            <label for="srvCwd">Working directory <span class="opt">optional</span></label>
+            <input type="text" id="srvCwd" placeholder="/path/to/project" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="srvEnv">Environment <span class="opt">KEY=VALUE per line</span></label>
+            <textarea id="srvEnv" rows="3" spellcheck="false" placeholder="API_KEY=${API_KEY}"></textarea>
+            <span class="field-hint">Merged over the gateway's environment. Values may use <code>${VAR}</code>.</span>
+          </div>
+        </div>
+
+        <details class="advanced" id="srvAdvanced">
+          <summary>Advanced settings</summary>
+          <div>
+            <div class="field">
+              <label>Connection type</label>
+              <div class="segmented" role="radiogroup" aria-label="Connection type">
+                <label><input type="radio" name="mode" value="remote" checked><span>Remote URL</span></label>
+                <label><input type="radio" name="mode" value="stdio"><span>Local command</span></label>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="srvId">Server id <span class="opt">auto</span></label>
+                <input type="text" id="srvId" name="id" placeholder="linear" autocomplete="off" spellcheck="false" maxlength="24">
+                <span class="field-hint">Tool prefix. Generated from the name or URL when left empty.</span>
+              </div>
+              <div class="field">
+                <label for="srvTransport">Transport</label>
+                <select id="srvTransport">
+                  <option value="auto">Auto-detect (recommended)</option>
+                  <option value="http">Streamable HTTP</option>
+                  <option value="sse">Legacy SSE</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="mode-fields" data-mode="remote">
+              <div class="field">
+                <label for="srvHeaders">Extra headers <span class="opt">KEY=VALUE per line</span></label>
+                <textarea id="srvHeaders" rows="2" spellcheck="false" placeholder="X-Project=my-project"></textarea>
+                <span class="field-hint">Sent with every request in addition to auth. Values may use <code>${VAR}</code>.</span>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="srvTimeout">Request timeout <span class="opt">ms</span></label>
+                <input type="number" id="srvTimeout" min="1000" max="600000" step="1000" placeholder="60000">
+                <span class="field-hint">1000–600000. Defaults to 60s per tool call.</span>
+              </div>
+              <label class="check check-field">
+                <input type="checkbox" id="srvAutoStart" checked>
+                <span class="box" aria-hidden="true"></span>
+                <span>
+                  <strong>Connect automatically</strong>
+                  <small>Reconnect whenever the gateway starts.</small>
+                </span>
+              </label>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="form-error" id="srvError" hidden></div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn ghost" type="button" data-close="serverDialog">Cancel</button>
+      <button class="btn primary" type="submit" id="srvSubmit"><span id="srvSubmitLabel">Add server</span></button>
+    </div>
+  </form>
+</dialog>
+
+
+<!-- quick setup dialog -->
+<dialog class="dialog wide" id="claudeDialog">
+  <div class="dialog-form">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow">Quick setup</div>
+        <h2>Connect an AI client to Transmcp</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close="claudeDialog" aria-label="Close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="setup-card" id="setupRemoteCard">
+        <div class="setup-head">
+          <div class="setup-title-wrap">
+            <h3>Custom connector · Claude, ChatGPT &amp; more</h3>
+            <span class="badge" id="setupRemoteBadge">local only</span>
+          </div>
+          <button class="btn sm ghost" id="tunnelStopBtn" type="button" hidden>Stop tunnel</button>
+        </div>
+
+        <div id="setupRemoteReady" hidden>
+          <div class="setup-kv-list">
+            <div class="setup-kv">
+              <div class="setup-kv-head">
+                <span>Connector name (paste into your client's Name field)</span>
+                <button class="mini-btn copy" type="button" data-copy-target="claudeRemoteName" data-copy-label="connector name">copy</button>
+              </div>
+              <code class="setup-kv-val" id="claudeRemoteName">transmcp</code>
+            </div>
+            <div class="setup-kv">
+              <div class="setup-kv-head">
+                <span>Remote MCP server URL (paste into your client's URL field)</span>
+                <button class="mini-btn copy" type="button" data-copy-target="claudeRemoteUrl" data-copy-label="MCP URL">copy</button>
+              </div>
+              <code class="setup-kv-val" id="claudeRemoteUrl">—</code>
+            </div>
+            <div class="setup-kv" id="setupTokenBox" hidden>
+              <div class="setup-kv-head">
+                <span>Gateway token (for OAuth sign-in prompt)</span>
+                <div class="setup-kv-actions">
+                  <button class="mini-btn" type="button" id="toggleTokenBtn">show</button>
+                  <button class="mini-btn copy" type="button" data-copy-target="claudeRemoteToken" data-copy-label="gateway token">copy</button>
+                </div>
+              </div>
+              <code class="setup-kv-val" id="claudeRemoteToken">••••••••••••</code>
+            </div>
+          </div>
+          <ul class="hint-list">
+            <li>Open your client's connector or MCP settings. Examples: <strong>claude.ai</strong> → Settings → Connectors → Add custom connector; <strong>ChatGPT</strong> → Settings → Connectors → Create; <strong>Cursor / Windsurf / VS Code</strong> → MCP settings.</li>
+            <li>Paste the <strong>Name</strong> and <strong>Remote MCP server URL</strong> above, then save. Any MCP-compatible client that supports remote Streamable HTTP connectors works the same way.</li>
+            <li id="setupOAuthHint">If your client asks you to sign in, paste the <strong>Gateway token</strong> above to approve access.</li>
+          </ul>
+        </div>
+
+        <div class="setup-local-box" id="setupRemoteLocal">
+          <p>Hosted clients such as <code>claude.ai</code> and <code>ChatGPT</code> connect from the cloud, so they need a public <code>https://</code> URL (such as <code>https://*.lhr.life/mcp</code> or <code>https://www.mymcp.com/mcp</code>). Localhost URLs cannot be reached by a hosted client. Start a public URL below and the exact <strong>Name</strong> and <strong>Remote MCP server URL</strong> to paste into your client will appear here.</p>
+          <div class="setup-actions">
+            <button class="btn primary" id="tunnelStartBtn" type="button">
+              <span id="tunnelStartLabel">Start public HTTPS URL (localhost.run)</span>
+            </button>
+          </div>
+          <div class="form-error" id="tunnelError" hidden></div>
+          <span class="field-hint">Or run behind your own domain with <code>--public-url https://www.mymcp.com</code> / <code>TRANSMCP_PUBLIC_URL</code>.</span>
+        </div>
+      </div>
+
+      <details class="advanced setup-details">
+        <summary>Local HTTP and desktop / CLI clients (Claude Code, Claude Desktop, Cursor…)</summary>
+        <div>
+          <div class="code-block">
+            <div class="code-head">
+              <span>Streamable HTTP · Local MCP URL</span>
+              <button class="mini-btn copy" type="button" data-copy-target="claudeLocalUrl" data-copy-label="local MCP URL">copy</button>
+            </div>
+            <pre id="claudeLocalUrl"></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head">
+              <span>Claude Code · HTTP one-liner</span>
+              <button class="mini-btn copy" type="button" data-copy-target="claudeHttpCmd" data-copy-label="Claude Code HTTP command">copy</button>
+            </div>
+            <pre id="claudeHttpCmd"></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head">
+              <span>Claude Code / Desktop · mcpServers JSON (stdio)</span>
+              <button class="mini-btn copy" type="button" data-copy-target="claudeJson" data-copy-label="Claude JSON config">copy</button>
+            </div>
+            <pre id="claudeJson"></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-head">
+              <span>Claude Code · stdio one-liner</span>
+              <button class="mini-btn copy" type="button" data-copy-target="claudeCmd" data-copy-label="Claude Code stdio command">copy</button>
+            </div>
+            <pre id="claudeCmd"></pre>
+          </div>
+        </div>
+      </details>
+
+      <div class="fact-grid">
+        <div class="fact"><span>MCP endpoint</span><code id="factMcpUrl">—</code></div>
+        <div class="fact"><span>Dashboard</span><code id="factDashboard">—</code></div>
+        <div class="fact"><span>Hosting</span><code id="factHosting">—</code></div>
+        <div class="fact"><span>Config file</span><code id="factConfig">—</code></div>
+        <div class="fact"><span>Data directory</span><code id="factData">—</code></div>
+        <div class="fact"><span>Admin tools</span><code>gateway_* (add, connect, call…)</code></div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn primary" type="button" data-close="claudeDialog">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- AI client sessions -->
+<dialog class="dialog" id="clientsDialog">
+  <div class="dialog-form">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow">MCP activity</div>
+        <h2>Connected AI clients</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close="clientsDialog" aria-label="Close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <p class="dialog-lede">Live MCP sessions attached to Transmcp. You get a notification whenever an AI client finishes the MCP handshake.</p>
+      <div class="client-list" id="clientsList"></div>
+      <div class="client-events-head">Recent connections</div>
+      <div class="client-events" id="clientsEvents"></div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn" id="clientsRefreshBtn" type="button">Refresh</button>
+      <button class="btn primary" type="button" data-close="clientsDialog">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- confirm dialog -->
+<dialog class="dialog sm" id="confirmDialog">
+  <form method="dialog" class="dialog-form">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow">Please confirm</div>
+        <h2 id="confirmTitle">Are you sure?</h2>
+      </div>
+      <button class="icon-btn" type="button" data-close="confirmDialog" aria-label="Close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <div class="confirm-body"><p id="confirmMessage"></p></div>
+    <div class="dialog-foot">
+      <button class="btn ghost" type="submit" value="cancel">Cancel</button>
+      <button class="btn danger" type="submit" value="confirm" id="confirmOk">Remove</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const TOKEN_KEY = "transmcp.dashboard.token";
+  const TAB_NAMES = ["tools", "playground", "configuration"];
+  const STATUSES = ["connected", "connecting", "error", "disconnected"];
+  const LEVELS = ["debug", "info", "warn", "error"];
+
+  const APP = {
+    self: null,
+    servers: [],
+    activeId: null,
+    tab: "tools",
+    serverFilter: "",
+    toolFilter: "",
+    authToken: "",
+    tokenRevealed: false,
+    sse: null,
+    logs: [],
+    seenLogs: new Set(),
+    logsPaused: false,
+    logsOpen: false,
+    logsTimer: 0,
+    refreshTimer: 0,
+    editingId: null,
+    editingAuthType: "",
+    probe: null,
+    authTouched: false,
+    idTouched: false,
+    oauthReturn: null,
+    deletingId: null,
+    pgTool: "",
+    pgRenderedTool: "",
+    renderedServerId: "",
+    clients: [],
+    clientEvents: [],
+  };
+
+  /* ------------------------------------------------------------- utilities */
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => {
+      if (ch === "&") return "&amp;";
+      if (ch === "<") return "&lt;";
+      if (ch === ">") return "&gt;";
+      if (ch === '"') return "&quot;";
+      return "&#39;";
+    });
+  }
+
+  function statusOf(value) {
+    return STATUSES.includes(value) ? value : "disconnected";
+  }
+
+  function levelOf(value) {
+    return LEVELS.includes(value) ? value : "info";
+  }
+
+  function badge(text, cls) {
+    return `<span class="badge ${cls || ""}">${esc(text)}</span>`;
+  }
+
+  function statusBadge(value) {
+    const status = statusOf(value);
+    return badge(status, status);
+  }
+
+  function timeAgo(iso) {
+    const then = new Date(iso).getTime();
+    if (!Number.isFinite(then)) return "";
+    const seconds = Math.max(0, Math.round((Date.now() - then) / 1000));
+    if (seconds < 60) return `${seconds}s ago`;
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    return `${Math.round(hours / 24)}d ago`;
+  }
+
+  function clock(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "--:--:--";
+    return date.toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+
+  function pretty(value, max) {
+    const cap = max || 200000;
+    try {
+      if (value === undefined) return "undefined";
+      const text = JSON.stringify(value, null, 2);
+      if (typeof text !== "string") return String(value);
+      return text.length > cap ? `${text.slice(0, cap)}\n… truncated` : text;
+    } catch {
+      return String(value);
+    }
+  }
+
+  function typeOf(schema) {
+    if (!schema || typeof schema !== "object") return "any";
+    const type = schema.type;
+    if (Array.isArray(type)) return type.join(" | ");
+    if (typeof type === "string") return type;
+    if (schema.enum) return "enum";
+    if (schema.anyOf) return "anyOf";
+    if (schema.oneOf) return "oneOf";
+    if (schema.properties) return "object";
+    if (schema.items) return "array";
+    return "any";
+  }
+
+  function schemaProps(schema) {
+    if (!schema || typeof schema !== "object" || !schema.properties || typeof schema.properties !== "object") {
+      return [];
+    }
+    const required = Array.isArray(schema.required) ? schema.required : [];
+    return Object.keys(schema.properties).map((name) => {
+      const prop = schema.properties[name] && typeof schema.properties[name] === "object" ? schema.properties[name] : {};
+      return {
+        name,
+        type: typeOf(prop),
+        description: typeof prop.description === "string" ? prop.description : "",
+        required: required.includes(name),
+      };
+    });
+  }
+
+  function serverById(id) {
+    if (!id) return null;
+    return APP.servers.find((entry) => entry.config.id === id) || null;
+  }
+
+  function toolByName(server, name) {
+    if (!server || !name) return null;
+    return server.tools.find((tool) => tool.name === name) || null;
+  }
+
+  function targetOf(config) {
+    if (!config) return "";
+    if (config.transport === "stdio") {
+      return [config.command || "", ...(config.args || [])].filter((part) => part !== "").join(" ");
+    }
+    return config.url || "";
+  }
+
+  function authLabel(server) {
+    const auth = server && server.config ? server.config.auth : null;
+    if (!auth || auth.type === "none") return "none";
+    if (auth.type === "oauth") return server.signedIn ? "oauth · signed in" : "oauth · sign-in required";
+    return auth.type;
+  }
+
+  function transportLabel(server) {
+    const config = server.config;
+    if (config.transport === "auto" && server.transportResolved) return `auto → ${server.transportResolved}`;
+    return config.transport;
+  }
+
+  function templateFor(tool) {
+    const output = {};
+    if (tool) {
+      const schema = tool.inputSchema && typeof tool.inputSchema === "object" ? tool.inputSchema : {};
+      const required = Array.isArray(schema.required) ? schema.required : [];
+      const props = schema.properties && typeof schema.properties === "object" ? schema.properties : {};
+      for (const name of required) output[name] = placeholderFor(props[name]);
+    }
+    return JSON.stringify(output, null, 2);
+  }
+
+  function placeholderFor(schema) {
+    const type = schema && typeof schema === "object" ? (Array.isArray(schema.type) ? schema.type[0] : schema.type) : "";
+    if (type === "number" || type === "integer") return 0;
+    if (type === "boolean") return false;
+    if (type === "array") return [];
+    if (type === "object") return {};
+    return "";
+  }
+
+  function splitLines(text) {
+    return String(text || "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+  }
+
+  function parseKeyValues(text, label) {
+    const output = {};
+    for (const raw of String(text || "").split("\n")) {
+      const line = raw.trim();
+      if (!line || line.startsWith("#")) continue;
+      const index = line.indexOf("=");
+      if (index <= 0) {
+        return { error: `${label}: expected KEY=VALUE on each line, got "${line}".` };
+      }
+      const key = line.slice(0, index).trim();
+      if (!key) return { error: `${label}: key cannot be empty.` };
+      output[key] = line.slice(index + 1).trim();
+    }
+    return { value: output };
+  }
+
+  function storeToken(token) {
+    try {
+      if (token) sessionStorage.setItem(TOKEN_KEY, token);
+      else sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
+
+  function readToken() {
+    try {
+      return sessionStorage.getItem(TOKEN_KEY) || "";
+    } catch {
+      return "";
+    }
+  }
+
+  /* ------------------------------------------------------------------- api */
+
+  async function api(path, options) {
+    const opts = Object.assign({}, options || {});
+    const headers = Object.assign({}, opts.headers || {});
+    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    if (APP.authToken) headers["Authorization"] = `Bearer ${APP.authToken}`;
+    const response = await fetch(path, Object.assign({}, opts, { headers }));
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    if (!response.ok) {
+      const error = new Error((data && data.error) || `Request failed (HTTP ${response.status}).`);
+      error.status = response.status;
+      error.data = data;
+      throw error;
+    }
+    return data;
+  }
+
+  /* ---------------------------------------------------------------- toasts */
+
+  const TOAST_ICONS = {
+    ok: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.4l3.2 3.2L13 4.8"/></svg>',
+    error: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.7"/><path d="M8 5.4v3.4M8 10.7v.1"/></svg>',
+    info: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.7"/><path d="M8 7.3v3.4M8 5.3v.1"/></svg>',
+  };
+
+  function toast(message, kind) {
+    const el = document.createElement("div");
+    const tone = kind === "error" ? "error" : kind === "info" ? "info" : "";
+    el.className = `toast ${tone}`;
+    el.innerHTML = `${TOAST_ICONS[kind === "error" ? "error" : kind === "info" ? "info" : "ok"]}<div>${esc(message)}</div>`;
+    $("toasts").appendChild(el);
+    setTimeout(() => {
+      el.classList.add("out");
+      setTimeout(() => el.remove(), 240);
+    }, 4200);
+  }
+
+  /* ------------------------------------------------------------- boot/gate */
+
+  function showBoot(message) {
+    $("boot").hidden = false;
+    $("gate").hidden = true;
+    $("app").hidden = true;
+    $("bootMsg").textContent = message;
+    $("bootSpinner").hidden = false;
+    $("bootRetry").hidden = true;
+  }
+
+  function showGate() {
+    $("boot").hidden = true;
+    $("app").hidden = true;
+    $("gate").hidden = false;
+    setTimeout(() => $("gateToken").focus(), 60);
+  }
+
+  function setLive(on) {
+    const label = on ? "live" : "offline";
+    for (const id of ["liveTag", "topLive"]) {
+      const el = $(id);
+      el.textContent = label;
+      el.classList.toggle("off", !on);
+    }
+    $("gwDot").className = `dot ${on ? "connected" : "disconnected"}`;
+  }
+
+  async function boot() {
+    showBoot("Reading gateway state…");
+    const query = new URLSearchParams(location.search);
+    const queryToken = query.get("token");
+    if (queryToken) {
+      APP.authToken = queryToken;
+      storeToken(queryToken);
+      const url = new URL(location.href);
+      url.searchParams.delete("token");
+      history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    } else {
+      APP.authToken = readToken();
+    }
+
+    const oauthResult = query.get("oauth");
+    if (oauthResult) {
+      APP.oauthReturn = {
+        result: oauthResult,
+        message: query.get("message") || "",
+        server: query.get("server") || "",
+      };
+      const url = new URL(location.href);
+      for (const key of ["oauth", "message", "server"]) url.searchParams.delete(key);
+      history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+
+    try {
+      APP.self = await api("/api/self");
+      await startApp();
+      applyOAuthReturn();
+    } catch (error) {
+      if (error.status === 401) {
+        showGate();
+        return;
+      }
+      $("bootMsg").textContent = `Could not reach the gateway: ${error.message}`;
+      $("bootSpinner").hidden = true;
+      $("bootRetry").hidden = false;
+    }
+  }
+
+  function applyOAuthReturn() {
+    const result = APP.oauthReturn;
+    if (!result) return;
+    APP.oauthReturn = null;
+    const server = result.server ? serverById(result.server) : null;
+    if (result.result === "success") {
+      if (result.message) toast(`Signed in, but the connection failed: ${result.message}`, "error");
+      else toast("Signed in", "ok");
+      if (server) go(server.config.id);
+      return;
+    }
+    toast(result.message || "Sign-in failed. Try again from the server page.", "error");
+    if (server) go(server.config.id, "configuration");
+  }
+
+  async function startApp() {
+    $("boot").hidden = true;
+    $("gate").hidden = true;
+    $("app").hidden = false;
+    applySelf();
+    if (APP.authToken) {
+      void api("/api/auth/session", { method: "POST" }).catch(() => undefined);
+    }
+    await loadServers();
+    connectEvents();
+    applyRoute();
+    void loadClients();
+  }
+
+  function isLoopbackHost(hostname) {
+    const h = String(hostname || "").toLowerCase();
+    return h === "127.0.0.1" || h === "localhost" || h === "::1" || h === "[::1]";
+  }
+
+  function applySelf() {
+    const self = APP.self;
+    if (!self) return;
+    const version = `v${self.version}`;
+    $("versionLabel").textContent = version;
+    $("emptyVersion").textContent = version;
+    $("nodeLabel").textContent = `node ${String(self.node || "").replace(/^v/, "")}`;
+    const hosting = self.hosting === "public" ? "public" : "local";
+    $("gwTitle").textContent = "Gateway";
+    $("gwSub").textContent = `pid ${self.pid} · ${self.dashboardOnly ? "dashboard only" : "stdio bridge"}${hosting === "public" ? " · public" : ""}`;
+
+    const browserHttpsOrigin =
+      location.protocol === "https:" && !isLoopbackHost(location.hostname) ? location.origin : "";
+    const publicBase = (self.publicUrl || browserHttpsOrigin || "").replace(/\/+$/, "");
+    const remoteMcpUrl =
+      (self.mcp && self.mcp.publicUrl) || (publicBase ? `${publicBase}/mcp` : "");
+    const localBase = String(self.localUrl || location.origin).replace(/\/+$/, "");
+    const localMcpUrl = (self.mcp && self.mcp.localUrl) || `${localBase}/mcp`;
+    const effectiveMcpUrl = remoteMcpUrl || localMcpUrl;
+    const connectorName = (self.mcp && self.mcp.name) || self.name || "transmcp";
+    const tunnelStarting = Boolean(self.tunnel && self.tunnel.starting);
+    const tunnelActive = Boolean(self.tunnel && self.tunnel.active);
+
+    $("setupRemoteCard").classList.toggle("ready", Boolean(remoteMcpUrl));
+    const remoteBadge = $("setupRemoteBadge");
+    if (remoteMcpUrl) {
+      remoteBadge.textContent = "ready for any MCP client";
+      remoteBadge.className = "badge connected";
+    } else if (tunnelStarting) {
+      remoteBadge.textContent = "starting tunnel…";
+      remoteBadge.className = "badge connecting";
+    } else {
+      remoteBadge.textContent = "local only";
+      remoteBadge.className = "badge";
+    }
+
+    $("setupRemoteReady").hidden = !remoteMcpUrl;
+    $("setupRemoteLocal").hidden = Boolean(remoteMcpUrl);
+    $("tunnelStopBtn").hidden = !tunnelActive;
+    $("claudeRemoteName").textContent = connectorName;
+    $("claudeRemoteUrl").textContent = remoteMcpUrl || "—";
+
+    const hasToken = Boolean(APP.authToken);
+    $("setupTokenBox").hidden = !(hasToken || self.authRequired);
+    const tokenEl = $("claudeRemoteToken");
+    tokenEl.dataset.copyValue = APP.authToken || "";
+    tokenEl.textContent = hasToken ? (APP.tokenRevealed ? APP.authToken : "••••••••••••") : "See startup console output";
+    $("toggleTokenBtn").hidden = !hasToken;
+    $("toggleTokenBtn").textContent = APP.tokenRevealed ? "hide" : "show";
+    $("setupOAuthHint").hidden = !(hasToken || self.authRequired);
+
+    $("claudeLocalUrl").textContent = localMcpUrl;
+    $("claudeHttpCmd").textContent = hasToken
+      ? `claude mcp add --transport http ${connectorName} ${effectiveMcpUrl} --header "Authorization: Bearer ${APP.authToken}"`
+      : `claude mcp add --transport http ${connectorName} ${effectiveMcpUrl}`;
+
+    $("factMcpUrl").textContent = effectiveMcpUrl || "—";
+    $("factDashboard").textContent = self.dashboardUrl || "—";
+    $("factHosting").textContent =
+      hosting === "public" || browserHttpsOrigin
+        ? self.publicSource === "configured" || (!tunnelActive && browserHttpsOrigin)
+          ? "public · custom URL"
+          : "public · localhost.run"
+        : "local only";
+    $("factConfig").textContent = self.configPath || "—";
+    $("factData").textContent = self.dataDir || "—";
+    $("cfgPath").textContent = self.configPath || "—";
+    $("claudeJson").textContent = pretty(self.claude && self.claude.config ? self.claude.config : {});
+    $("claudeCmd").textContent = (self.claude && self.claude.addCommand) || "";
+    document.title = "Transmcp — gateway console";
+  }
+
+  /* --------------------------------------------------------- public setup */
+
+  async function startPublicTunnel() {
+    const button = $("tunnelStartBtn");
+    const label = $("tunnelStartLabel");
+    const errorBox = $("tunnelError");
+    if (button.disabled) return;
+    const idleLabel = label.textContent || "Start public HTTPS URL (localhost.run)";
+    button.disabled = true;
+    label.textContent = "Starting public URL…";
+    if (errorBox) errorBox.hidden = true;
+    try {
+      const data = await api("/api/tunnel/start", { method: "POST" });
+      // Starting a public URL turns on token auth. Adopt the generated token
+      // immediately or every later dashboard request would get a 401.
+      if (data && data.token) {
+        APP.authToken = data.token;
+        storeToken(data.token);
+        void api("/api/auth/session", { method: "POST" }).catch(() => undefined);
+        connectEvents();
+      }
+      if (data && data.self) {
+        APP.self = data.self;
+        applySelf();
+      } else {
+        await refreshSelf();
+      }
+      const url = (data && data.mcpUrl) || (data && data.self && data.self.mcp && data.self.mcp.publicUrl) || "";
+      toast(url ? `Public URL ready — paste ${url} into your AI client` : "Public URL ready", "ok");
+    } catch (error) {
+      if (errorBox) {
+        errorBox.hidden = false;
+        errorBox.textContent = error.message;
+      }
+      toast(error.message, "error");
+    } finally {
+      button.disabled = false;
+      label.textContent = idleLabel;
+    }
+  }
+
+  async function stopPublicTunnel() {
+    const button = $("tunnelStopBtn");
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const data = await api("/api/tunnel/stop", { method: "POST" });
+      if (data && data.self) {
+        APP.self = data.self;
+        applySelf();
+      } else {
+        await refreshSelf();
+      }
+      toast("Public URL stopped", "info");
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  /* -------------------------------------------------------------- servers */
+
+  async function loadServers() {
+    const data = await api("/api/servers");
+    APP.servers = Array.isArray(data.servers) ? data.servers : [];
+    if (APP.activeId && !serverById(APP.activeId)) {
+      APP.activeId = null;
+      if (location.hash && location.hash !== "#/") history.replaceState(null, "", "#/");
+    }
+    renderAll();
+  }
+
+  function renderAll() {
+    renderSidebar();
+    renderMain();
+    renderCrumbs();
+  }
+
+  function renderCrumbs() {
+    const crumb = $("crumbCurrent");
+    const onHome = !APP.activeId;
+    $("dashboardNav").classList.toggle("active", onHome);
+    $("dashboardNav").setAttribute("aria-current", onHome ? "page" : "false");
+    if (APP.activeId) {
+      crumb.textContent = APP.activeId + (APP.tab !== "tools" ? ` / ${APP.tab}` : "");
+      crumb.classList.add("accent");
+      document.title = `Transmcp — ${APP.activeId}`;
+    } else {
+      crumb.textContent = "overview";
+      crumb.classList.remove("accent");
+      document.title = "Transmcp — gateway console";
+    }
+  }
+
+  function renderSidebar() {
+    $("serverCount").textContent = String(APP.servers.length);
+    const query = APP.serverFilter.toLowerCase();
+    const list = APP.servers.filter((server) => {
+      if (!query) return true;
+      const haystack = `${server.config.id} ${server.config.name || ""} ${server.config.transport}`.toLowerCase();
+      return haystack.includes(query);
+    });
+
+    $("serverList").innerHTML = list
+      .map((server) => {
+        const id = server.config.id;
+        const active = id === APP.activeId;
+        const dot = server.signInRequired ? "connecting" : statusOf(server.status);
+        const subtitle = server.signInRequired ? "sign in required" : server.config.name || server.config.transport;
+        return `<button class="server-item${active ? " active" : ""}" type="button" data-server="${esc(id)}" aria-current="${active ? "page" : "false"}">
+          <span class="dot ${dot}"></span>
+          <span class="server-main"><span class="server-id">${esc(id)}</span><span class="server-name">${esc(subtitle)}</span></span>
+          <span class="server-count">${esc(server.toolCount)}</span>
+        </button>`;
+      })
+      .join("");
+
+    const sideEmpty = $("sideEmpty");
+    sideEmpty.hidden = list.length !== 0;
+    if (!sideEmpty.hidden) {
+      sideEmpty.innerHTML =
+        APP.servers.length === 0 ? "No servers yet.<br>Add one to get started." : "No servers match that filter.";
+    }
+  }
+
+  function renderMain() {
+    if (APP.activeId) {
+      const server = serverById(APP.activeId);
+      if (server) {
+        $("emptyView").hidden = true;
+        $("serverView").hidden = false;
+        renderServer(server);
+        return;
+      }
+      APP.activeId = null;
+    }
+    APP.renderedServerId = "";
+    $("emptyView").hidden = false;
+    $("serverView").hidden = true;
+    renderEmpty();
+  }
+
+  function renderEmpty() {
+    const targets = $("emptyTargets");
+    if (APP.servers.length === 0) {
+      targets.innerHTML = '<span class="target-chip">+ downstream server</span>';
+      return;
+    }
+    const chips = APP.servers
+      .slice(0, 5)
+      .map(
+        (server) =>
+          `<span class="target-chip${server.status === "connected" ? " live" : ""}">${esc(server.config.id)} · ${esc(server.toolCount)}</span>`,
+      )
+      .join("");
+    const more = APP.servers.length > 5 ? `<span class="target-chip">+${APP.servers.length - 5}</span>` : "";
+    targets.innerHTML = chips + more;
+  }
+
+  function renderServer(server) {
+    const config = server.config;
+    const status = statusOf(server.status);
+
+    if (APP.renderedServerId !== config.id) {
+      APP.renderedServerId = config.id;
+      APP.pgTool = "";
+      APP.pgRenderedTool = "";
+      renderResultEmpty();
+    }
+
+    $("headDot").className = `dot head-dot ${status}`;
+    $("headId").textContent = config.id;
+    $("headName").textContent = config.name || config.id;
+    $("headTransport").textContent = transportLabel(server);
+    $("headToolCount").textContent = `${server.toolCount} ${server.toolCount === 1 ? "tool" : "tools"}`;
+    $("headTarget").textContent = targetOf(config) || "—";
+
+    const chips = [statusBadge(status)];
+    if (server.signInRequired) chips.push(badge("sign-in required", "connecting"));
+    if (config.transport !== "stdio" && config.auth && config.auth.type !== "none") {
+      chips.push(badge(authLabel(server), config.auth.type === "oauth" && !server.signedIn ? "connecting" : ""));
+    }
+    if (config.transport === "stdio") {
+      chips.push(badge(config.autoStart === false ? "manual start" : "auto start"));
+    }
+    if (server.serverInfo && server.serverInfo.name) {
+      const version = server.serverInfo.version ? ` ${server.serverInfo.version}` : "";
+      chips.push(badge(`${server.serverInfo.name}${version}`));
+    }
+    if (server.lastConnectedAt) chips.push(badge(`up ${timeAgo(server.lastConnectedAt)}`));
+    if (config.timeoutMs) chips.push(badge(`${Math.round(config.timeoutMs / 1000)}s timeout`));
+    $("headChips").innerHTML = chips.join("");
+
+    const alert = $("serverAlert");
+    if (server.signInRequired) {
+      alert.hidden = false;
+      $("serverAlertText").textContent =
+        "This server uses OAuth. Click Sign in to authorize it in your browser — the gateway connects as soon as you return.";
+    } else if (server.error) {
+      alert.hidden = false;
+      $("serverAlertText").textContent = server.error;
+    } else {
+      alert.hidden = true;
+      $("serverAlertText").textContent = "";
+    }
+
+    const actionLabel = server.signInRequired
+      ? "Sign in"
+      : status === "connected"
+        ? "Disconnect"
+        : status === "connecting"
+          ? "Connecting…"
+          : "Connect";
+    $("connectLabel").textContent = actionLabel;
+    $("connectBtn").disabled = status === "connecting";
+    $("refreshBtn").disabled = status !== "connected";
+    $("cfgToggle").textContent = actionLabel;
+    $("toolsBadge").textContent = String(server.toolCount);
+    $("toolsPrefix").textContent = `${config.id}__tool`;
+
+    selectTab(APP.tab);
+    renderTools(server);
+    renderPlayground(server);
+    renderConfig(server);
+  }
+
+  function selectTab(tab) {
+    if (!TAB_NAMES.includes(tab)) tab = "tools";
+    APP.tab = tab;
+    for (const name of TAB_NAMES) {
+      const button = $(`tab${name.charAt(0).toUpperCase()}${name.slice(1)}`);
+      button.classList.toggle("active", name === tab);
+      button.setAttribute("aria-selected", String(name === tab));
+      $(`panel-${name}`).hidden = name !== tab;
+    }
+  }
+
+  /* ----------------------------------------------------------------- tools */
+
+  function renderTools(server) {
+    const query = APP.toolFilter.toLowerCase();
+    const tools = server.tools.filter((tool) => {
+      if (!query) return true;
+      return `${tool.name} ${tool.fullName || ""} ${tool.description || ""}`.toLowerCase().includes(query);
+    });
+
+    $("toolList").innerHTML = tools.map((tool) => toolCard(server, tool)).join("");
+
+    const empty = $("toolsEmpty");
+    const button = $("toolsEmptyBtn");
+
+    if (server.tools.length === 0) {
+      empty.hidden = false;
+      empty.classList.remove("search-empty");
+      button.hidden = !(server.status === "error" || server.status === "disconnected");
+      if (server.status === "connected") {
+        $("toolsEmptyTitle").textContent = "No tools advertised";
+        $("toolsEmptyText").textContent = "This server connected successfully but returned an empty tool list.";
+        button.hidden = true;
+      } else if (server.status === "connecting") {
+        $("toolsEmptyTitle").textContent = "Connecting…";
+        $("toolsEmptyText").textContent = "The tool list will appear as soon as the server responds.";
+        button.hidden = true;
+      } else if (server.status === "error") {
+        $("toolsEmptyTitle").textContent = "Connection failed";
+        $("toolsEmptyText").textContent = "Fix the configuration, then reconnect to read this server's tools.";
+      } else {
+        $("toolsEmptyTitle").textContent = "Not connected";
+        $("toolsEmptyText").textContent = "Connect this server to read its tool list.";
+      }
+    } else if (tools.length === 0) {
+      empty.hidden = false;
+      empty.classList.add("search-empty");
+      button.hidden = true;
+      $("toolsEmptyTitle").textContent = "No matches";
+      $("toolsEmptyText").textContent = `No tool matches "${APP.toolFilter}".`;
+    } else {
+      empty.hidden = true;
+    }
+  }
+
+  function toolCard(server, tool) {
+    const fullName = tool.fullName || `${server.config.id}__${tool.name}`;
+    const cut = fullName.indexOf("__");
+    const prefix = cut >= 0 ? fullName.slice(0, cut + 2) : "";
+    const name = cut >= 0 ? fullName.slice(cut + 2) : fullName;
+    const props = schemaProps(tool.inputSchema);
+    const shown = props.slice(0, 6);
+    const chips = shown
+      .map((prop) => `<span class="type-chip${prop.required ? " req" : ""}">${esc(prop.name)}: ${esc(prop.type)}</span>`)
+      .join("");
+    const more = props.length > shown.length ? `<span class="count-chip">+${props.length - shown.length}</span>` : "";
+    const count = `<span class="count-chip">${props.length} ${props.length === 1 ? "param" : "params"}</span>`;
+    const description = tool.description
+      ? `<div class="tool-desc">${esc(tool.description)}</div>`
+      : '<div class="tool-desc empty">No description provided.</div>';
+    const rows = props
+      .map(
+        (prop) =>
+          `<div class="schema-row"><span class="schema-name">${esc(prop.name)}${prop.required ? '<span class="schema-required">*</span>' : ""}</span><span class="type-chip${prop.required ? " req" : ""}">${esc(prop.type)}</span><span class="schema-desc">${esc(prop.description || "—")}</span></div>`,
+      )
+      .join("");
+    const schema = props.length
+      ? rows + `<details class="schema-raw"><summary>raw schema</summary><pre>${esc(pretty(tool.inputSchema))}</pre></details>`
+      : '<div class="schema-none">This tool takes no parameters.</div>';
+
+    return `<div class="tool-card">
+      <div class="tool-top">
+        <div style="min-width:0">
+          <div class="tool-name"><span class="prefix">${esc(prefix)}</span>${esc(name)}</div>
+          ${description}
+        </div>
+        <div class="tool-actions">
+          <button class="mini-btn" type="button" data-run-tool="${esc(tool.name)}">run</button>
+          <button class="icon-btn" type="button" data-toggle-card aria-label="Show schema" title="Show schema">
+            <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="tool-meta">${count}${chips}${more}</div>
+      <div class="tool-schema" hidden>${schema}</div>
+    </div>`;
+  }
+
+  /* ------------------------------------------------------------ playground */
+
+  function renderPlayground(server) {
+    const tool = toolByName(server, APP.pgTool);
+    if (!tool) APP.pgTool = server.tools.length ? server.tools[0].name : "";
+
+    const select = $("pgTool");
+    select.innerHTML = server.tools.length
+      ? server.tools
+          .map(
+            (entry) =>
+              `<option value="${esc(entry.name)}"${entry.name === APP.pgTool ? " selected" : ""}>${esc(entry.fullName || entry.name)}</option>`,
+          )
+          .join("")
+      : '<option value="">No tools available</option>';
+    select.disabled = server.tools.length === 0;
+    $("pgRun").disabled = server.tools.length === 0;
+
+    const selected = toolByName(server, APP.pgTool);
+    if (selected) {
+      const required = schemaProps(selected.inputSchema)
+        .filter((prop) => prop.required)
+        .map((prop) => `<code>${esc(prop.name)}</code>`);
+      const meta = [];
+      if (selected.description) meta.push(esc(selected.description));
+      meta.push(required.length ? `required: ${required.join(", ")}` : "no required fields");
+      $("pgToolMeta").innerHTML = meta.join(" · ");
+    } else {
+      $("pgToolMeta").textContent = server.tools.length ? "Select a tool." : "Connect the server to load its tools.";
+    }
+
+    const key = `${server.config.id}/${APP.pgTool}`;
+    if (APP.pgRenderedTool !== key) {
+      APP.pgRenderedTool = key;
+      $("pgArgs").value = selected ? templateFor(selected) : "";
+      clearPgError();
+    }
+  }
+
+  function openPlayground(toolName) {
+    if (!APP.activeId) return;
+    APP.pgTool = toolName;
+    APP.pgRenderedTool = "";
+    go(APP.activeId, "playground");
+  }
+
+  function clearPgError() {
+    $("pgError").hidden = true;
+    $("pgError").textContent = "";
+  }
+
+  function showPgError(message) {
+    $("pgError").hidden = false;
+    $("pgError").textContent = message;
+  }
+
+  function renderResultEmpty() {
+    $("pgResultBadge").hidden = true;
+    $("pgElapsed").textContent = "";
+    $("pgResultBody").innerHTML =
+      '<div class="result-empty"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5h13v9.5h-13z"/><path d="M3.5 8h13M7 11h6"/></svg><p>Run a tool to see its response here.</p></div>';
+  }
+
+  function resultBlock(label, text) {
+    return `<div class="result-block"><div class="result-block-head"><span>${esc(label)}</span></div><pre>${esc(text)}</pre></div>`;
+  }
+
+  function renderFailure(message) {
+    $("pgResultBadge").hidden = false;
+    $("pgResultBadge").textContent = "error";
+    $("pgResultBadge").className = "badge error";
+    $("pgElapsed").textContent = "";
+    $("pgResultBody").innerHTML =
+      '<div class="result-status bad">call failed</div>' + resultBlock("error", message);
+  }
+
+  function renderSuccess(result, elapsedMs) {
+    const isError = Boolean(result && result.isError);
+    $("pgResultBadge").hidden = false;
+    $("pgResultBadge").textContent = isError ? "error" : "ok";
+    $("pgResultBadge").className = `badge ${isError ? "error" : "connected"}`;
+    $("pgElapsed").textContent = elapsedMs == null ? "" : `${elapsedMs} ms`;
+
+    const parts = [
+      `<div class="result-status ${isError ? "bad" : "ok"}">${isError ? "tool reported an error" : "call completed"}</div>`,
+    ];
+    const content = result && Array.isArray(result.content) ? result.content : [];
+
+    for (const item of content) {
+      if (!item || typeof item !== "object") {
+        parts.push(resultBlock("content", pretty(item)));
+        continue;
+      }
+      if (item.type === "text") {
+        parts.push(resultBlock("text", typeof item.text === "string" ? item.text : pretty(item.text)));
+      } else if (item.type === "image" && typeof item.data === "string" && /^image\//.test(String(item.mimeType || ""))) {
+        parts.push(
+          `<div class="result-block"><div class="result-block-head"><span>image · ${esc(item.mimeType)}</span></div><img alt="${esc(item.mimeType)}" src="data:${esc(item.mimeType)};base64,${esc(item.data)}"></div>`,
+        );
+      } else {
+        parts.push(resultBlock(item.type ? String(item.type) : "content", pretty(item)));
+      }
+    }
+
+    if (result && result.structuredContent !== undefined) {
+      parts.push(resultBlock("structured content", pretty(result.structuredContent)));
+    }
+
+    if (!content.length && (!result || typeof result !== "object" || result.structuredContent === undefined)) {
+      parts.push(resultBlock("response", pretty(result)));
+    }
+
+    parts.push(
+      `<details class="result-raw"><summary>raw response</summary><pre>${esc(pretty(result))}</pre></details>`,
+    );
+    $("pgResultBody").innerHTML = parts.join("");
+  }
+
+  async function runPlayground() {
+    const server = serverById(APP.activeId);
+    if (!server) return;
+    const toolName = APP.pgTool;
+    if (!toolName) {
+      showPgError("Choose a tool first. If the list is empty, connect the server.");
+      return;
+    }
+
+    let args;
+    try {
+      args = JSON.parse($("pgArgs").value.trim() || "{}");
+    } catch (error) {
+      showPgError(`Arguments must be valid JSON: ${error.message}`);
+      return;
+    }
+    if (typeof args !== "object" || args === null || Array.isArray(args)) {
+      showPgError("Arguments must be a JSON object.");
+      return;
+    }
+
+    clearPgError();
+    const button = $("pgRun");
+    button.disabled = true;
+    $("pgRunLabel").textContent = "Running…";
+
+    try {
+      const data = await api(`/api/servers/${encodeURIComponent(server.config.id)}/call`, {
+        method: "POST",
+        body: JSON.stringify({ tool: toolName, arguments: args }),
+      });
+      renderSuccess(data.result, data.elapsedMs);
+      toast("Tool call completed", "ok");
+    } catch (error) {
+      renderFailure(error.message);
+      toast(error.message, "error");
+    } finally {
+      button.disabled = false;
+      $("pgRunLabel").textContent = "Run tool";
+    }
+  }
+
+  /* ----------------------------------------------------------- configuration */
+
+  function renderConfig(server) {
+    const config = server.config;
+    $("cfgPre").textContent = pretty(config);
+    const rows = [
+      ["status", statusBadge(server.status)],
+      ["transport", esc(transportLabel(server))],
+      ["auth", esc(authLabel(server))],
+      ["target", esc(targetOf(config) || "—")],
+      ["tools", esc(server.toolCount)],
+      ["auto-start", esc(config.autoStart === false ? "manual" : "yes")],
+      ["timeout", esc(config.timeoutMs ? `${config.timeoutMs} ms` : "default")],
+      ["last connected", esc(server.lastConnectedAt ? timeAgo(server.lastConnectedAt) : "—")],
+      [
+        "server",
+        esc(
+          server.serverInfo && server.serverInfo.name
+            ? `${server.serverInfo.name}${server.serverInfo.version ? ` ${server.serverInfo.version}` : ""}`
+            : "—",
+        ),
+      ],
+    ];
+    $("cfgMeta").innerHTML = rows
+      .map(([label, value]) => `<div class="meta-row"><span class="meta-label">${esc(label)}</span><span class="meta-value">${value}</span></div>`)
+      .join("");
+    $("cfgPath").textContent = (APP.self && APP.self.configPath) || "—";
+  }
+
+  /* ------------------------------------------------------------------ logs */
+
+  function visibleLogs() {
+    const query = $("logFilter").value.trim().toLowerCase();
+    const level = $("logLevel").value;
+    return APP.logs.filter((entry) => {
+      if (level && entry.level !== level) return false;
+      if (query && !`${entry.source} ${entry.message}`.toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }
+
+  function renderLogs() {
+    const list = visibleLogs();
+    $("logCount").textContent = String(list.length);
+    if (!list.length) {
+      $("logList").innerHTML = `<div class="log-empty">${APP.logs.length ? "No log entries match this filter." : "No log entries yet."}</div>`;
+      return;
+    }
+    $("logList").innerHTML = list
+      .map(
+        (entry) => `<div class="log-entry">
+          <span class="log-time">${esc(clock(entry.time))}</span>
+          <span class="log-level ${levelOf(entry.level)}">${esc(levelOf(entry.level))}</span>
+          <div class="log-message ${entry.level === "error" ? "error" : ""}"><span class="log-source">${esc(entry.source)}</span>${esc(entry.message)}</div>
+        </div>`,
+      )
+      .join("");
+    if (!APP.logsPaused) {
+      const el = $("logList");
+      el.scrollTop = el.scrollHeight;
+    }
+  }
+
+  function scheduleLogs() {
+    if (APP.logsTimer) return;
+    APP.logsTimer = setTimeout(() => {
+      APP.logsTimer = 0;
+      renderLogs();
+    }, 50);
+  }
+
+  function pushLog(entry) {
+    if (!entry || typeof entry !== "object" || typeof entry.seq !== "number") return;
+    if (APP.seenLogs.has(entry.seq)) return;
+    APP.seenLogs.add(entry.seq);
+    APP.logs.push(entry);
+    if (APP.logs.length > 1000) APP.logs.shift();
+    if (!APP.logsPaused) scheduleLogs();
+  }
+
+  function setLogsPaused(paused) {
+    APP.logsPaused = paused;
+    $("logLive").textContent = paused ? "paused" : "live";
+    $("logLive").classList.toggle("paused", paused);
+    $("logPause").title = paused ? "Resume log view" : "Pause log view";
+    $("logPause").setAttribute("aria-label", paused ? "Resume log view" : "Pause log view");
+    if (!paused) renderLogs();
+  }
+
+  function openLogs() {
+    const drawer = $("logDrawer");
+    drawer.hidden = false;
+    drawer.setAttribute("aria-hidden", "false");
+    APP.logsOpen = true;
+    renderLogs();
+    requestAnimationFrame(() => {
+      drawer.classList.add("open");
+      $("logScrim").classList.add("show");
+    });
+  }
+
+  function closeLogs() {
+    if (!APP.logsOpen) return;
+    APP.logsOpen = false;
+    const drawer = $("logDrawer");
+    drawer.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true");
+    $("logScrim").classList.remove("show");
+    setTimeout(() => {
+      if (!APP.logsOpen) drawer.hidden = true;
+    }, 260);
+  }
+
+  async function copyText(text, label) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+      }
+      toast(label ? `Copied ${label}` : "Copied", "ok");
+    } catch (error) {
+      toast(`Could not copy: ${error.message}`, "error");
+    }
+  }
+
+  /* ----------------------------------------------------------- sse updates */
+
+  function connectEvents() {
+    if (APP.sse) {
+      APP.sse.close();
+      APP.sse = null;
+    }
+    const url = new URL("/api/events", location.origin);
+    if (APP.authToken) url.searchParams.set("token", APP.authToken);
+    let source;
+    try {
+      source = new EventSource(url.toString());
+    } catch {
+      setLive(false);
+      return;
+    }
+    source.addEventListener("hello", () => setLive(true));
+    source.addEventListener("log", (event) => {
+      try {
+        pushLog(JSON.parse(event.data));
+      } catch {
+        /* ignore malformed frames */
+      }
+    });
+    source.addEventListener("refresh", () => {
+      scheduleServersRefresh();
+      void refreshSelf();
+    });
+    source.addEventListener("client", (event) => {
+      try {
+        handleClientEvent(JSON.parse(event.data));
+      } catch {
+        /* ignore malformed frames */
+      }
+    });
+    source.onopen = () => setLive(true);
+    source.onerror = () => setLive(false);
+    APP.sse = source;
+  }
+
+  async function refreshSelf() {
+    try {
+      APP.self = await api("/api/self");
+      applySelf();
+    } catch {
+      // Keep the last known self info; the next event or reload will retry.
+    }
+  }
+
+  /* -------------------------------------------------------- client watching */
+
+  function clientLabel(client) {
+    const name = client && client.name ? client.name : "AI client";
+    return client && client.version ? `${name} ${client.version}` : name;
+  }
+
+  function renderClients() {
+    const count = APP.clients.length;
+    const badge = $("clientsCount");
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+    $("clientsBtn").title = count
+      ? `${count} AI client${count === 1 ? "" : "s"} connected`
+      : "Connected AI clients";
+
+    const list = $("clientsList");
+    if (!count) {
+      list.innerHTML =
+        '<div class="client-empty">No AI client is connected right now. Add this gateway to Claude, ChatGPT, or another MCP client and it will show up here.</div>';
+    } else {
+      list.innerHTML = APP.clients
+        .map((client) => {
+          const calls = client.toolCalls
+            ? `${client.toolCalls} tool call${client.toolCalls === 1 ? "" : "s"}`
+            : "no tool calls yet";
+          const active = client.lastActivityAt ? `last active ${timeAgo(client.lastActivityAt)}` : "";
+          return `<div class="client-row">
+            <span class="dot connected"></span>
+            <span class="client-main">
+              <span class="client-name">${esc(clientLabel(client))}</span>
+              <span class="client-meta"><span>${esc(client.connectedAt ? timeAgo(client.connectedAt) : "")}</span><span>${esc(calls)}</span>${active ? `<span>${esc(active)}</span>` : ""}</span>
+            </span>
+            <span class="client-transport">${esc(client.transport || "http")}</span>
+          </div>`;
+        })
+        .join("");
+    }
+
+    const events = $("clientsEvents");
+    if (!APP.clientEvents.length) {
+      events.innerHTML = '<div class="client-empty">No connection events yet.</div>';
+    } else {
+      events.innerHTML = APP.clientEvents
+        .slice(0, 12)
+        .map((event) => {
+          const kind = event.type === "connected" ? "connected" : "disconnected";
+          return `<div class="client-event ${kind}"><span class="kind">${kind}</span><span>${esc(clientLabel(event.client))}</span><span class="when">${esc(timeAgo(event.at))}</span></div>`;
+        })
+        .join("");
+    }
+  }
+
+  async function loadClients() {
+    try {
+      const data = await api("/api/clients");
+      APP.clients = Array.isArray(data.clients) ? data.clients : [];
+      APP.clientEvents = Array.isArray(data.events) ? data.events : [];
+    } catch {
+      // keep the previous view; the next event or refresh retries
+    }
+    renderClients();
+  }
+
+  function handleClientEvent(event) {
+    if (!event || !event.client) return;
+    const label = clientLabel(event.client);
+    if (event.type === "connected") toast(`AI client connected — ${label}`, "ok");
+    else if (event.type === "disconnected") toast(`${label} disconnected`, "info");
+    void loadClients();
+  }
+
+  function scheduleServersRefresh() {
+    if (APP.refreshTimer) clearTimeout(APP.refreshTimer);
+    APP.refreshTimer = setTimeout(() => {
+      APP.refreshTimer = 0;
+      loadServers().catch(() => setLive(false));
+    }, 120);
+  }
+
+  /* -------------------------------------------------------------- routing */
+
+  function applyRoute() {
+    const raw = location.hash.replace(/^#\/?/, "");
+    const parts = raw.split("/").filter(Boolean);
+    let id = null;
+    let tab = "tools";
+    if (parts[0] === "server" && parts[1]) {
+      try {
+        id = decodeURIComponent(parts[1]);
+      } catch {
+        id = parts[1];
+      }
+      if (TAB_NAMES.includes(parts[2])) tab = parts[2];
+    }
+    if (id && serverById(id)) {
+      APP.activeId = id;
+      APP.tab = tab;
+    } else {
+      APP.activeId = null;
+    }
+    renderAll();
+  }
+
+  function go(id, tab) {
+    const nextTab = TAB_NAMES.includes(tab) ? tab : "tools";
+    const hash = id ? `#/server/${encodeURIComponent(id)}${nextTab === "tools" ? "" : `/${nextTab}`}` : "#/";
+    if (location.hash === hash) {
+      if (id) {
+        APP.activeId = id;
+        APP.tab = nextTab;
+      }
+      applyRoute();
+      return;
+    }
+    location.hash = hash;
+  }
+
+  /* ---------------------------------------------------------- server crud */
+
+  function currentMode() {
+    const checked = document.querySelector('input[name="mode"]:checked');
+    return checked ? checked.value : "remote";
+  }
+
+  function syncModeFields() {
+    const mode = currentMode();
+    document.querySelectorAll(".mode-fields").forEach((element) => {
+      element.hidden = element.getAttribute("data-mode") !== mode;
+    });
+  }
+
+  function syncAuthFields() {
+    const type = $("srvAuthType").value;
+    document.querySelectorAll(".auth-fields").forEach((element) => {
+      element.hidden = element.getAttribute("data-auth") !== type;
+    });
+  }
+
+  function updateDialogPrefix() {
+    const id = $("srvId").value.trim() || "id";
+    $("dialogPrefix").textContent = `${id}__tool`;
+  }
+
+  function slugify(value) {
+    return String(value || "")
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 24);
+  }
+
+  function hostSlug(value) {
+    try {
+      const host = new URL(value).hostname.replace(/^www\./, "");
+      return slugify(host.replace(/\./g, "-"));
+    } catch {
+      return "";
+    }
+  }
+
+  function showSrvError(message) {
+    $("srvError").hidden = false;
+    $("srvError").textContent = message;
+  }
+
+  function clearSrvError() {
+    $("srvError").hidden = true;
+    $("srvError").textContent = "";
+  }
+
+  function setProbeResult(result) {
+    const box = $("srvProbeResult");
+    box.className = "probe-result";
+    if (!result) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    box.hidden = false;
+    if (result.connected) {
+      box.classList.add("ok");
+      const tools = Array.isArray(result.tools) ? result.tools : [];
+      const info = result.serverInfo && result.serverInfo.name ? ` · ${result.serverInfo.name}` : "";
+      const transport = result.transport === "sse" ? "legacy SSE" : "Streamable HTTP";
+      const names = tools.slice(0, 4).map((tool) => tool.name).join(", ");
+      box.innerHTML = `<b>Connected</b> · ${esc(transport)}${esc(info)} · ${tools.length} ${
+        tools.length === 1 ? "tool" : "tools"
+      }${names ? `<span class="probe-detail">${esc(names)}${tools.length > 4 ? " …" : ""}</span>` : ""}`;
+      return;
+    }
+    if (result.requiresAuth) {
+      box.classList.add("auth");
+      const auth = result.auth || {};
+      const label =
+        auth.type === "oauth"
+          ? "OAuth"
+          : auth.type === "basic"
+            ? "HTTP Basic"
+            : auth.type === "bearer"
+              ? "Bearer token"
+              : "custom headers";
+      const notice = auth.notice ? ` · ${auth.notice}` : "";
+      box.innerHTML = `<b>Authentication required</b> · ${esc(label)}${esc(notice)}${
+        result.hint ? `<span class="probe-detail">${esc(result.hint)}</span>` : ""
+      }`;
+      return;
+    }
+    box.classList.add(result.ok ? "auth" : "error");
+    box.innerHTML = `<b>${result.ok ? "No MCP session" : "Could not reach the server"}</b>${
+      result.error ? ` · ${esc(result.error)}` : ""
+    }${result.hint ? `<span class="probe-detail">${esc(result.hint)}</span>` : ""}`;
+  }
+
+  function applyDetectedAuth(info) {
+    if (!info || !info.type) return;
+    const type = ["none", "bearer", "basic", "headers", "oauth"].includes(info.type) ? info.type : "headers";
+    $("srvAuthType").value = type;
+    if (type === "oauth") {
+      $("srvOAuthAuthorize").value = info.authorizationEndpoint || "";
+      $("srvOAuthToken").value = info.tokenEndpoint || "";
+      $("srvOAuthRegister").value = info.registrationEndpoint || "";
+      $("srvOAuthResource").value = info.resource || "";
+      $("srvOAuthScopes").value = Array.isArray(info.scopes) ? info.scopes.join(" ") : info.scope || "";
+    }
+    $("srvAuthSection").hidden = type === "none";
+    syncAuthFields();
+  }
+
+  function authLabel(info) {
+    const type = info && info.type;
+    if (type === "oauth") return "OAuth sign-in";
+    if (type === "basic") return "a username and password";
+    if (type === "bearer") return "a bearer token";
+    return "custom auth headers";
+  }
+
+  function authFromProbe(info) {
+    if (!info || !info.type) return { type: "none" };
+    if (info.type === "oauth") {
+      const oauth = {};
+      const fields = {
+        authorizationEndpoint: info.authorizationEndpoint,
+        tokenEndpoint: info.tokenEndpoint,
+        registrationEndpoint: info.registrationEndpoint,
+        issuer: info.issuer,
+        resource: info.resource,
+        tokenEndpointAuthMethod: info.tokenEndpointAuthMethod,
+      };
+      for (const [key, value] of Object.entries(fields)) {
+        if (typeof value === "string" && value) oauth[key] = value;
+      }
+      if (Array.isArray(info.scopes) && info.scopes.length) oauth.scopes = info.scopes;
+      return { type: "oauth", oauth };
+    }
+    if (info.type === "bearer" || info.type === "basic" || info.type === "headers") return { type: info.type };
+    return { type: "none" };
+  }
+
+  function collectAuth() {
+    const type = $("srvAuthType").value;
+    if (!type) return { auth: null };
+    const auth = { type };
+    const keepToken = Boolean(APP.editingId) && APP.editingAuthType === "bearer";
+    const keepPassword = Boolean(APP.editingId) && APP.editingAuthType === "basic";
+    if (type === "bearer") {
+      const token = $("srvBearer").value.trim();
+      if (token || !keepToken) auth.token = token;
+    } else if (type === "basic") {
+      const username = $("srvBasicUser").value.trim();
+      const password = $("srvBasicPass").value;
+      if (username) auth.username = username;
+      if (password || !keepPassword) auth.password = password;
+    } else if (type === "headers") {
+      const parsed = parseKeyValues($("srvAuthHeaders").value, "Auth headers");
+      if (parsed.error) return { error: parsed.error };
+      auth.headers = parsed.value;
+    } else if (type === "oauth") {
+      const scopes = $("srvOAuthScopes")
+        .value.split(/\s+/)
+        .map((scope) => scope.trim())
+        .filter(Boolean);
+      const oauth = {};
+      const fields = {
+        authorizationEndpoint: $("srvOAuthAuthorize").value.trim(),
+        tokenEndpoint: $("srvOAuthToken").value.trim(),
+        registrationEndpoint: $("srvOAuthRegister").value.trim(),
+        resource: $("srvOAuthResource").value.trim(),
+        clientId: $("srvOAuthClientId").value.trim(),
+        clientSecret: $("srvOAuthClientSecret").value,
+      };
+      for (const [key, value] of Object.entries(fields)) {
+        if (value) oauth[key] = value;
+      }
+      if (scopes.length) oauth.scopes = scopes;
+      auth.oauth = oauth;
+    }
+    return { auth };
+  }
+
+  function probePayload() {
+    const mode = currentMode();
+    if (mode !== "remote") return { error: "Switch to Remote URL to check a server." };
+    const url = $("srvUrl").value.trim();
+    if (!url) return { error: "Enter the MCP server URL first." };
+    const headers = parseKeyValues($("srvHeaders").value, "Headers");
+    if (headers.error) return { error: headers.error };
+    const collected = collectAuth();
+    if (collected.error) return { error: collected.error };
+    const payload = { url, headers: headers.value };
+    if (APP.editingId) payload.id = APP.editingId;
+    if (collected.auth) payload.auth = collected.auth;
+    const timeout = Number($("srvTimeout").value.trim());
+    if (Number.isFinite(timeout) && timeout >= 1000 && timeout <= 600000) payload.timeoutMs = timeout;
+    return { payload };
+  }
+
+  async function checkServer() {
+    const prepared = probePayload();
+    if (prepared.error) {
+      showSrvError(prepared.error);
+      return null;
+    }
+    clearSrvError();
+    const button = $("srvProbeBtn");
+    const label = $("srvProbeLabel");
+    const previous = label.textContent;
+    button.disabled = true;
+    label.textContent = "Checking…";
+    try {
+      const result = await api("/api/probe", { method: "POST", body: JSON.stringify(prepared.payload) });
+      APP.probe = { url: prepared.payload.url, result };
+      setProbeResult(result);
+      if (result.connected) {
+        $("srvAuthSection").hidden = true;
+        if (!APP.authTouched && !$("srvAuthType").value) {
+          $("srvAuthType").value = "none";
+          syncAuthFields();
+        }
+        const detected = result.serverInfo && result.serverInfo.name ? String(result.serverInfo.name).trim() : "";
+        if (detected && !$("srvName").value.trim() && !APP.editingId) {
+          $("srvName").value = detected;
+          if (!APP.idTouched) {
+            $("srvId").value = slugify(detected);
+            updateDialogPrefix();
+          }
+        }
+      } else if (result.requiresAuth && result.auth && !APP.authTouched) {
+        applyDetectedAuth(result.auth);
+      }
+      return result;
+    } catch (error) {
+      APP.probe = null;
+      setProbeResult({ ok: false, connected: false, url: prepared.payload.url, requiresAuth: false, error: error.message });
+      return null;
+    } finally {
+      button.disabled = false;
+      label.textContent = previous;
+    }
+  }
+
+  function resetAuthFields() {
+    $("srvAuthType").value = "";
+    $("srvBearer").value = "";
+    $("srvBearer").placeholder = "token or ${MCP_TOKEN}";
+    $("srvBasicUser").value = "";
+    $("srvBasicPass").value = "";
+    $("srvBasicPass").placeholder = "password";
+    $("srvAuthHeaders").value = "";
+    $("srvOAuthScopes").value = "";
+    $("srvOAuthClientId").value = "";
+    $("srvOAuthClientSecret").value = "";
+    $("srvOAuthClientSecret").placeholder = "leave blank for public clients";
+    $("srvOAuthAuthorize").value = "";
+    $("srvOAuthToken").value = "";
+    $("srvOAuthRegister").value = "";
+    $("srvOAuthResource").value = "";
+    syncAuthFields();
+  }
+
+  function openServerDialog(server) {
+    const editing = Boolean(server);
+    const config = editing ? server.config : null;
+    APP.editingId = editing ? config.id : null;
+    APP.editingAuthType = config && config.auth ? config.auth.type : "";
+    APP.probe = null;
+    APP.authTouched = false;
+    APP.idTouched = false;
+    $("serverForm").reset();
+    clearSrvError();
+    setProbeResult(null);
+    $("serverDialogEyebrow").textContent = editing ? "Edit connection" : "New connection";
+    $("serverDialogTitle").textContent = editing ? "Edit MCP server" : "Add an MCP server";
+    $("srvSubmitLabel").textContent = editing ? "Save changes" : "Add server";
+    $("srvId").value = config ? config.id : "";
+    $("srvId").disabled = editing;
+    $("srvName").value = config && config.name ? config.name : "";
+    const mode = config && config.transport === "stdio" ? "stdio" : "remote";
+    document.querySelectorAll('input[name="mode"]').forEach((radio) => {
+      radio.checked = radio.value === mode;
+    });
+    $("srvTransport").value = config && config.transport !== "stdio" ? config.transport : "auto";
+    resetAuthFields();
+    $("srvAuthSection").hidden = !(config && config.auth && config.auth.type && config.auth.type !== "none");
+    if (config && config.auth) {
+      $("srvAuthType").value = config.auth.type;
+      if (config.auth.type === "bearer") {
+        $("srvBearer").value = "";
+        $("srvBearer").placeholder = server.secretSet.token ? "Stored — leave blank to keep" : "token or ${MCP_TOKEN}";
+      } else if (config.auth.type === "basic") {
+        $("srvBasicUser").value = config.auth.username || "";
+        $("srvBasicPass").placeholder = server.secretSet.password ? "Stored — leave blank to keep" : "password";
+      } else if (config.auth.type === "headers") {
+        $("srvAuthHeaders").value = config.auth.headers
+          ? Object.keys(config.auth.headers)
+              .map((key) => `${key}=${config.auth.headers[key]}`)
+              .join("\n")
+          : "";
+      } else if (config.auth.type === "oauth" && config.auth.oauth) {
+        const oauth = config.auth.oauth;
+        $("srvOAuthScopes").value = oauth.scopes ? oauth.scopes.join(" ") : "";
+        $("srvOAuthClientId").value = oauth.clientId || "";
+        $("srvOAuthClientSecret").placeholder = server.secretSet.clientSecret
+          ? "Stored — leave blank to keep"
+          : "leave blank for public clients";
+        $("srvOAuthAuthorize").value = oauth.authorizationEndpoint || "";
+        $("srvOAuthToken").value = oauth.tokenEndpoint || "";
+        $("srvOAuthRegister").value = oauth.registrationEndpoint || "";
+        $("srvOAuthResource").value = oauth.resource || "";
+      }
+      syncAuthFields();
+    }
+    $("srvCommand").value = config && config.command ? config.command : "";
+    $("srvArgs").value = config && config.args ? config.args.join("\n") : "";
+    $("srvCwd").value = config && config.cwd ? config.cwd : "";
+    $("srvEnv").value =
+      config && config.env ? Object.keys(config.env).map((key) => `${key}=${config.env[key]}`).join("\n") : "";
+    $("srvUrl").value = config && config.url ? config.url : "";
+    $("srvHeaders").value =
+      config && config.headers
+        ? Object.keys(config.headers).map((key) => `${key}=${config.headers[key]}`).join("\n")
+        : "";
+    $("srvTimeout").value = config && config.timeoutMs ? String(config.timeoutMs) : "";
+    $("srvAutoStart").checked = !config || config.autoStart !== false;
+    syncModeFields();
+    syncAuthFields();
+    updateDialogPrefix();
+    $("serverDialog").showModal();
+    setTimeout(() => (editing ? $("srvName") : $("srvUrl")).focus(), 40);
+  }
+
+  async function submitServer(event) {
+    event.preventDefault();
+    const editing = APP.editingId;
+    const mode = currentMode();
+    const name = $("srvName").value.trim();
+    let id = $("srvId").value.trim();
+    if (!id && !editing) {
+      id = slugify(name) || hostSlug($("srvUrl").value.trim());
+      if (id) $("srvId").value = id;
+    }
+    const payload = {
+      id,
+      name,
+      transport: mode === "stdio" ? "stdio" : $("srvTransport").value,
+      autoStart: $("srvAutoStart").checked,
+    };
+
+    if (mode === "stdio") {
+      payload.command = $("srvCommand").value.trim();
+      payload.args = splitLines($("srvArgs").value);
+      payload.cwd = $("srvCwd").value.trim();
+      const env = parseKeyValues($("srvEnv").value, "Environment");
+      if (env.error) {
+        showSrvError(env.error);
+        return;
+      }
+      payload.env = env.value;
+    } else {
+      const url = $("srvUrl").value.trim();
+      if (!url) {
+        showSrvError("Enter the MCP server URL.");
+        return;
+      }
+      payload.url = url;
+      const headers = parseKeyValues($("srvHeaders").value, "Headers");
+      if (headers.error) {
+        showSrvError(headers.error);
+        return;
+      }
+      payload.headers = headers.value;
+
+      const collected = collectAuth();
+      if (collected.error) {
+        showSrvError(collected.error);
+        return;
+      }
+      let auth = collected.auth;
+      if (!auth) {
+        let probe = APP.probe && APP.probe.url === url ? APP.probe.result : null;
+        if (!probe) probe = await checkServer();
+        if (probe && probe.requiresAuth && probe.auth) {
+          applyDetectedAuth(probe.auth);
+          if (probe.auth.type === "oauth") {
+            // Sign-in happens after saving, so nothing else to fill in here.
+            auth = authFromProbe(probe.auth);
+          } else {
+            $("srvAuthSection").hidden = false;
+            showSrvError(
+              `This server requires ${authLabel(probe.auth)}. Fill in the credentials above, then add it again.`,
+            );
+            return;
+          }
+        } else if (!editing && (!probe || !probe.connected)) {
+          showSrvError(
+            `Could not reach this MCP server${probe && probe.error ? `: ${probe.error}` : "."} Check the URL and try again.`,
+          );
+          return;
+        } else {
+          auth = { type: "none" };
+        }
+      }
+
+      payload.name = $("srvName").value.trim();
+      if (!payload.id && !editing) {
+        payload.id = slugify(payload.name) || hostSlug(url);
+        $("srvId").value = payload.id;
+      }
+
+      const keepsToken = editing && APP.editingAuthType === "bearer" && !$("srvBearer").value.trim();
+      const keepsPassword =
+        editing && APP.editingAuthType === "basic" && !$("srvBasicPass").value;
+      if (!editing || APP.editingAuthType !== auth.type) {
+        if (auth.type === "bearer" && !auth.token) {
+          showSrvError("This server asks for a bearer token. Paste it above, or pick another authentication mode.");
+          return;
+        }
+        if (auth.type === "basic" && (!auth.username || !auth.password)) {
+          showSrvError("This server asks for a username and password. Fill both in, or pick another authentication mode.");
+          return;
+        }
+        if (auth.type === "headers" && (!auth.headers || !Object.keys(auth.headers).length)) {
+          showSrvError("This server requires custom auth headers. Add at least one KEY=VALUE line.");
+          return;
+        }
+      } else if ((auth.type === "bearer" && keepsToken) || (auth.type === "basic" && keepsPassword)) {
+        // Existing secrets are kept by the manager when the field is omitted.
+      }
+      payload.auth = auth;
+    }
+
+    const timeoutRaw = $("srvTimeout").value.trim();
+    payload.timeoutMs = timeoutRaw ? Number(timeoutRaw) : 60000;
+    if (!Number.isFinite(payload.timeoutMs) || payload.timeoutMs < 1000 || payload.timeoutMs > 600000) {
+      showSrvError("Request timeout must be between 1000 and 600000 ms.");
+      return;
+    }
+
+    const button = $("srvSubmit");
+    const label = $("srvSubmitLabel");
+    const previous = label.textContent;
+    button.disabled = true;
+    label.textContent = editing ? "Saving…" : "Adding…";
+    clearSrvError();
+
+    try {
+      let state;
+      if (editing) {
+        const data = await api(`/api/servers/${encodeURIComponent(editing)}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+        state = data.server;
+      } else {
+        const data = await api("/api/servers", { method: "POST", body: JSON.stringify(payload) });
+        state = data.server;
+        APP.pgTool = "";
+        APP.pgRenderedTool = "";
+      }
+      $("serverDialog").close();
+      await loadServers();
+      const serverId = state && state.config ? state.config.id : editing || payload.id;
+      if (state && state.signInRequired) {
+        toast(editing ? "Server updated — opening sign-in…" : "Server added — opening sign-in…", "info");
+        go(serverId, "configuration");
+        try {
+          await beginSignIn(serverId);
+        } catch (error) {
+          toast(error.message, "error");
+        }
+        return;
+      }
+      if (state && state.error) toast(`Server saved, but the connection failed: ${state.error}`, "error");
+      else toast(editing ? "Server updated" : "Server added", "ok");
+      go(serverId, editing ? APP.tab : "tools");
+    } catch (error) {
+      showSrvError(error.message);
+      await loadServers().catch(() => undefined);
+    } finally {
+      button.disabled = false;
+      label.textContent = previous;
+    }
+  }
+
+  function openConfirm(title, message, okLabel) {
+    APP.deletingId = APP.activeId;
+    $("confirmTitle").textContent = title;
+    $("confirmMessage").innerHTML = message;
+    $("confirmOk").textContent = okLabel || "Confirm";
+    $("confirmDialog").returnValue = "cancel";
+    $("confirmDialog").showModal();
+  }
+
+  async function removeServer(id) {
+    try {
+      await api(`/api/servers/${encodeURIComponent(id)}`, { method: "DELETE" });
+      toast("Server removed", "info");
+      if (APP.activeId === id) {
+        APP.activeId = null;
+        if (location.hash && location.hash !== "#/") history.replaceState(null, "", "#/");
+      }
+      await loadServers();
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  }
+
+  async function beginSignIn(id) {
+    const data = await api(`/api/servers/${encodeURIComponent(id)}/oauth/start`, { method: "POST" });
+    if (!data || !data.url) throw new Error("The gateway did not return an OAuth authorization URL.");
+    toast("Opening sign-in in your browser…", "info");
+    location.assign(data.url);
+  }
+
+  async function toggleConnection() {
+    const server = serverById(APP.activeId);
+    if (!server) return;
+    const id = server.config.id;
+    if (server.signInRequired) {
+      const button = $("connectBtn");
+      button.disabled = true;
+      try {
+        await beginSignIn(id);
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
+    const connecting = server.status !== "connected";
+    const button = $("connectBtn");
+    button.disabled = true;
+    $("connectLabel").textContent = connecting ? "Connecting…" : "Disconnecting…";
+    try {
+      await api(`/api/servers/${encodeURIComponent(id)}/${connecting ? "connect" : "disconnect"}`, { method: "POST" });
+      toast(connecting ? "Connected" : "Disconnected", connecting ? "ok" : "info");
+      await loadServers();
+    } catch (error) {
+      toast(error.message, "error");
+      await loadServers().catch(() => undefined);
+    } finally {
+      button.disabled = false;
+      const current = serverById(APP.activeId);
+      $("connectLabel").textContent =
+        current && current.signInRequired
+          ? "Sign in"
+          : current && current.status === "connected"
+            ? "Disconnect"
+            : "Connect";
+    }
+  }
+
+  async function refreshTools() {
+    const server = serverById(APP.activeId);
+    if (!server) return;
+    const button = $("refreshBtn");
+    button.disabled = true;
+    try {
+      const data = await api(`/api/servers/${encodeURIComponent(server.config.id)}/refresh`, { method: "POST" });
+      const count = data && data.server ? data.server.toolCount : 0;
+      toast(`Refreshed — ${count} ${count === 1 ? "tool" : "tools"}`, "ok");
+      await loadServers();
+    } catch (error) {
+      toast(error.message, "error");
+      await loadServers().catch(() => undefined);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  /* --------------------------------------------------------------- wiring */
+
+  $("serverList").removeAttribute("role");
+  $("serverList").addEventListener("click", (event) => {
+    const item = event.target.closest("[data-server]");
+    if (item) go(item.getAttribute("data-server"));
+  });
+
+  function goHome() {
+    go(null);
+    document.body.classList.remove("sidebar-open");
+  }
+  $("dashboardNav").addEventListener("click", goHome);
+  $("crumbHome").addEventListener("click", goHome);
+  $("sideBrandHome").addEventListener("click", goHome);
+  $("mobileBrandHome").addEventListener("click", goHome);
+
+  $("serverSearch").addEventListener("input", () => {
+    APP.serverFilter = $("serverSearch").value.trim();
+    renderSidebar();
+  });
+
+  $("toolSearch").addEventListener("input", () => {
+    APP.toolFilter = $("toolSearch").value.trim();
+    const server = serverById(APP.activeId);
+    if (server) renderTools(server);
+  });
+
+  $("toolList").addEventListener("click", (event) => {
+    const runner = event.target.closest("[data-run-tool]");
+    if (runner) {
+      event.preventDefault();
+      openPlayground(runner.getAttribute("data-run-tool"));
+      return;
+    }
+    const card = event.target.closest(".tool-card");
+    if (!card) return;
+    card.classList.toggle("open");
+    const schema = card.querySelector(".tool-schema");
+    if (schema) schema.hidden = !card.classList.contains("open");
+  });
+
+  $("tabTools").addEventListener("click", () => go(APP.activeId, "tools"));
+  $("tabPlayground").addEventListener("click", () => go(APP.activeId, "playground"));
+  $("tabConfiguration").addEventListener("click", () => go(APP.activeId, "configuration"));
+
+  $("addBtn").addEventListener("click", () => openServerDialog(null));
+  $("emptyAdd").addEventListener("click", () => openServerDialog(null));
+  $("emptyClaude").addEventListener("click", () => $("claudeDialog").showModal());
+  $("editBtn").addEventListener("click", () => {
+    const server = serverById(APP.activeId);
+    if (server) openServerDialog(server);
+  });
+  $("cfgEdit").addEventListener("click", () => {
+    const server = serverById(APP.activeId);
+    if (server) openServerDialog(server);
+  });
+
+  $("connectBtn").addEventListener("click", toggleConnection);
+  $("cfgToggle").addEventListener("click", toggleConnection);
+  $("refreshBtn").addEventListener("click", refreshTools);
+  $("toolsEmptyBtn").addEventListener("click", toggleConnection);
+
+  $("removeBtn").addEventListener("click", () => {
+    const id = APP.activeId;
+    if (!id) return;
+    openConfirm(
+      `Remove "${id}"?`,
+      `This disconnects <code>${esc(id)}</code> and deletes its stored configuration. Its tools disappear from your AI client's tool list immediately.`,
+      "Remove server",
+    );
+  });
+  $("cfgDelete").addEventListener("click", () => $("removeBtn").click());
+
+  $("serverForm").addEventListener("submit", submitServer);
+  $("srvProbeBtn").addEventListener("click", () => void checkServer());
+  document.querySelectorAll('input[name="mode"]').forEach((radio) => {
+    radio.addEventListener("change", syncModeFields);
+  });
+  $("srvAuthType").addEventListener("change", () => {
+    APP.authTouched = true;
+    syncAuthFields();
+  });
+  $("srvId").addEventListener("input", () => {
+    APP.idTouched = true;
+    updateDialogPrefix();
+  });
+  $("srvName").addEventListener("input", () => {
+    if (APP.editingId || APP.idTouched) return;
+    $("srvId").value = slugify($("srvName").value);
+    updateDialogPrefix();
+  });
+  $("srvUrl").addEventListener("input", () => {
+    APP.probe = null;
+    setProbeResult(null);
+  });
+
+  $("confirmDialog").addEventListener("close", () => {
+    const id = APP.deletingId;
+    APP.deletingId = null;
+    if ($("confirmDialog").returnValue === "confirm" && id) void removeServer(id);
+  });
+
+  $("serverDialog").addEventListener("close", () => {
+    APP.editingId = null;
+    APP.editingAuthType = "";
+    APP.probe = null;
+    APP.authTouched = false;
+    APP.idTouched = false;
+    $("srvError").hidden = true;
+  });
+
+  $("pgTool").addEventListener("change", () => {
+    APP.pgTool = $("pgTool").value;
+    APP.pgRenderedTool = "";
+    const server = serverById(APP.activeId);
+    if (server) renderPlayground(server);
+  });
+  $("pgReset").addEventListener("click", () => {
+    const server = serverById(APP.activeId);
+    const tool = server ? toolByName(server, APP.pgTool) : null;
+    if (tool) $("pgArgs").value = templateFor(tool);
+    clearPgError();
+  });
+  $("pgRun").addEventListener("click", runPlayground);
+  $("pgArgs").addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+      event.preventDefault();
+      void runPlayground();
+    }
+  });
+
+  $("claudeBtn").addEventListener("click", () => $("claudeDialog").showModal());
+  $("topClaudeBtn").addEventListener("click", () => $("claudeDialog").showModal());
+  $("clientsBtn").addEventListener("click", () => {
+    $("clientsDialog").showModal();
+    void loadClients();
+  });
+  $("clientsRefreshBtn").addEventListener("click", () => void loadClients());
+  $("tunnelStartBtn").addEventListener("click", () => void startPublicTunnel());
+  $("tunnelStopBtn").addEventListener("click", () => void stopPublicTunnel());
+  $("toggleTokenBtn").addEventListener("click", () => {
+    APP.tokenRevealed = !APP.tokenRevealed;
+    applySelf();
+  });
+
+  $("sidebarLogsBtn").addEventListener("click", openLogs);
+  $("logsBtn").addEventListener("click", openLogs);
+  $("topLogsBtn").addEventListener("click", openLogs);
+  $("logClose").addEventListener("click", closeLogs);
+  $("logScrim").addEventListener("click", closeLogs);
+  $("logPause").addEventListener("click", () => setLogsPaused(!APP.logsPaused));
+  $("logClear").addEventListener("click", () => {
+    APP.logs = [];
+    renderLogs();
+  });
+  $("logCopy").addEventListener("click", () => {
+    const lines = visibleLogs().map((entry) => `${entry.time} ${levelOf(entry.level).toUpperCase()} ${entry.source}: ${entry.message}`);
+    if (!lines.length) {
+      toast("Nothing to copy", "info");
+      return;
+    }
+    void copyText(lines.join("\n"), `${lines.length} log line${lines.length === 1 ? "" : "s"}`);
+  });
+  $("logLevel").addEventListener("change", renderLogs);
+  $("logFilter").addEventListener("input", renderLogs);
+
+  $("cfgCopy").addEventListener("click", () => void copyText($("cfgPre").textContent || "", "config"));
+
+  $("gateForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const token = $("gateToken").value.trim();
+    if (!token) {
+      $("gateError").hidden = false;
+      $("gateError").textContent = "Enter the dashboard token.";
+      return;
+    }
+    APP.authToken = token;
+    $("gateError").hidden = true;
+    try {
+      APP.self = await api("/api/self");
+      storeToken(token);
+      await startApp();
+    } catch (error) {
+      APP.authToken = "";
+      $("gateError").hidden = false;
+      $("gateError").textContent = error.status === 401 ? "That token was not accepted." : error.message;
+    }
+  });
+
+  $("bootRetry").addEventListener("click", () => void boot());
+
+  $("menuBtn").addEventListener("click", () => document.body.classList.add("sidebar-open"));
+  $("closeSidebar").addEventListener("click", () => document.body.classList.remove("sidebar-open"));
+  $("sidebarScrim").addEventListener("click", () => document.body.classList.remove("sidebar-open"));
+
+  document.addEventListener("click", (event) => {
+    const closer = event.target.closest("[data-close]");
+    if (closer) {
+      const dialog = $(closer.getAttribute("data-close"));
+      if (dialog) dialog.close();
+      return;
+    }
+    const copier = event.target.closest("[data-copy-target]");
+    if (copier) {
+      const source = $(copier.getAttribute("data-copy-target"));
+      if (source) {
+        // Use the real value when the visible text is masked (e.g. the token).
+        const value = source.dataset.copyValue || source.textContent || "";
+        const label = copier.getAttribute("data-copy-label") || "";
+        void copyText(value, label);
+      }
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !document.querySelector("dialog[open]") && APP.logsOpen) {
+      closeLogs();
+    }
+  });
+
+  window.addEventListener("hashchange", applyRoute);
+
+  boot();
+})();
+</script>
+</body>
+</html>

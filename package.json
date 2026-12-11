@@ -1,0 +1,29 @@
+{
+  "name": "transmcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An MCP gateway that connects any AI client to any number of MCP servers, live, through one dashboard.",
+  "type": "module",
+  "bin": {
+    "transmcp": "./dist/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "start": "node dist/index.js",
+    "dashboard": "node dist/index.js --dashboard-only",
+    "stress": "npm run build && node scripts/stress.mjs",
+    "test": "npm run build && node scripts/e2e.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.0",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.5",
+    "typescript": "^5.7.3"
+  }
+}
