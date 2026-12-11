@@ -12,59 +12,67 @@
 
 # Transmcp
 
-An MCP gateway with a live dashboard. Connect **one** MCP server to your AI client and reach every downstream MCP server you have configured.
+**One MCP connection. Every AI client. Every MCP server.**
 
-Transmcp works with Claude (claude.ai, Claude Code, Claude Desktop), ChatGPT, Cursor, Windsurf, VS Code, and any other MCP-capable client. Add remote or local servers from the dashboard and their tools appear in the client's tool list immediately, namespaced as `<serverId>__<tool>`.
+Transmcp is a self-hosted MCP gateway with a live dashboard. Point Claude, ChatGPT, or any MCP-capable client at a single MCP endpoint, then add downstream servers from the browser. Their tools appear immediately in the client's tool list, namespaced as `<serverId>__<tool>`.
 
-```
-AI client ──stdio/http──▶ Transmcp ──stdio/http/sse──▶ downstream MCP server A
-                          │                             downstream MCP server B
-                          └──▶ dashboard (browser)      downstream MCP server C
-```
+<p align="center">
+  <img src="assets/dashboard.png" alt="Transmcp dashboard showing one connected AI client and four MCP servers" width="860">
+</p>
 
-The gateway is itself an MCP server built on the official `@modelcontextprotocol/sdk`. It exposes two things to the connected client:
+## Contents
 
-- **Bridged tools** — every tool from every connected downstream server, namespaced and directly callable.
-- **Admin tools** — nine `gateway_*` tools that let the AI manage downstream servers without opening the dashboard.
+- [Why Transmcp](#why-transmcp)
+- [Quick start](#quick-start)
+- [Connect an AI client](#connect-an-ai-client)
+- [Add a server](#add-a-server)
+- [Features](#features)
+- [Authentication](#authentication)
+- [Transports](#transports)
+- [Dashboard](#dashboard)
+- [Admin tools](#admin-tools)
+- [Configuration](#configuration)
+- [CLI and environment](#cli-and-environment)
+- [HTTP API](#http-api)
+- [Security](#security)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [Contributing](#contributing)
+- [License](#license)
 
-The dashboard and the MCP server run in the same process, so changes made in the browser or through the admin tools are reflected in the live tool list right away.
+## Why Transmcp
 
-## Highlights
+MCP clients usually need one configuration entry per server, and every server can use a different transport and auth scheme. Transmcp collapses that into one connection:
 
-- URL-first setup: paste an MCP URL and Transmcp probes the endpoint, detects the transport, works out authentication, and discovers the tools.
-- Transports: Streamable HTTP, legacy HTTP+SSE, and local stdio processes.
-- Authentication: none, bearer token, HTTP Basic, custom headers, and OAuth 2.1 with PKCE, dynamic client registration, and automatic refresh.
-- Live dashboard with server status, tool counts, schemas, a tool playground, logs, and connected AI client notifications.
-- Nine admin tools for managing the whole fleet from the AI client itself.
-- Optional temporary public HTTPS URL for hosted clients such as claude.ai and ChatGPT.
-- Token-protected dashboard and HTTP `/mcp` endpoint.
-
-## Requirements
-
-- Node.js 20 or newer.
-- `ssh` on `PATH` only if you want the temporary localhost.run public URL.
+- **One endpoint for every client.** Use stdio for Claude Code and local clients, or Streamable HTTP for hosted clients.
+- **Add servers without editing config.** Paste a URL; Transmcp performs the handshake, detects the transport, works out authentication, and imports the tools.
+- **One live tool list.** Every downstream tool is namespaced and callable through the gateway, with no client restart.
+- **See what is happening.** Live status, tool schemas, a playground, logs, and AI client connection notifications.
 
 ## Quick start
+
+Requires Node.js 20 or newer. `ssh` is only needed for the temporary public URL.
 
 ```bash
 git clone https://github.com/x0root/Transmcp.git
 cd Transmcp
 npm install
 npm run build
-```
-
-Start the dashboard on its own to add a few servers:
-
-```bash
 npm run dashboard
-# open http://127.0.0.1:4100
 ```
 
-Click **Add server**, paste the MCP URL, and add it. Servers are stored in `~/.transmcp/config.json` as soon as they are added.
+Open <http://127.0.0.1:4100>. The process prints:
 
-Stop the dashboard-only process with Ctrl-C, then register the gateway with your client. The client spawns `transmcp` itself and the dashboard comes back up in the same process.
+```text
+INFO dashboard: listening at http://127.0.0.1:4100
+INFO mcp-http: Streamable HTTP MCP endpoint at http://127.0.0.1:4100/mcp
+```
+
+Click **Add server**, paste an MCP server URL, and press **Add server**. The server connects and its tools appear in the dashboard immediately.
 
 ## Connect an AI client
+
+Open **Quick setup** in the dashboard first. It shows the exact **Name** and **Remote MCP server URL** to paste into your client.
 
 ### Claude Code
 
@@ -72,55 +80,52 @@ Stop the dashboard-only process with Ctrl-C, then register the gateway with your
 claude mcp add transmcp -- node /absolute/path/to/Transmcp/dist/index.js
 ```
 
-### Claude Desktop
+### Claude Desktop and claude.ai
 
-Add this to `claude_desktop_config.json`:
+Both use Claude's connector UI. There is no config file to edit.
 
-```json
-{
-  "mcpServers": {
-    "transmcp": {
-      "command": "node",
-      "args": ["/absolute/path/to/Transmcp/dist/index.js"]
-    }
-  }
-}
-```
+1. Open **Settings → Connectors**.
+2. Click **Add custom connector** (or **Add MCP server**).
+3. Paste the **Name** and **Remote MCP server URL** shown in Transmcp's **Quick setup** dialog.
+4. Save, then paste the **Gateway token** if Claude asks you to sign in.
 
-Restart the client after adding the server. The dashboard URL is shown in the gateway console and in the dashboard's **Quick setup** dialog.
+If the client requires a public URL, click **Start public HTTPS URL** in Quick setup first and use the `https://…/mcp` URL it provides.
 
-### Hosted clients (claude.ai, ChatGPT, and others)
+### Other clients
 
-Cloud-hosted clients need a public HTTPS URL; `127.0.0.1` is not reachable from them. Open **Quick setup** in the dashboard and use one of these:
+- **ChatGPT** — Settings → Connectors → Create, then paste the same name and URL.
+- **Cursor, Windsurf, VS Code** — add a remote MCP server in the client's MCP settings.
+- **Anything else** — use the Streamable HTTP endpoint `https://…/mcp` and the gateway token for OAuth.
 
-- Start with `--public-url https://www.example.com` (or `TRANSMCP_PUBLIC_URL`) to use your own domain.
-- Click **Start public HTTPS URL (localhost.run)** to create a temporary `https://<random>.lhr.life` URL.
+Cloud-hosted clients cannot reach `127.0.0.1`. Use **Quick setup** to start a temporary public HTTPS URL, or set `TRANSMCP_PUBLIC_URL` to your own domain.
 
-The dialog then shows the exact **Name** and **Remote MCP server URL** to paste into the client:
+## Add a server
 
-- **claude.ai** — Settings / Customize → Connectors → Add custom connector.
-- **ChatGPT** — Settings → Connectors → Create (availability depends on plan and workspace settings).
-- **Cursor / Windsurf / VS Code** — add a remote MCP server in the client's MCP settings.
+You need a name and an MCP server URL.
 
-If the client asks you to sign in, paste the **Gateway token** shown in the same dialog. The public URL is password-equivalent — stop the tunnel or the process when you are done.
+1. In the dashboard, click **Add server**.
+2. Paste the URL. Leave the name blank to use the server's advertised name, then the URL host.
+3. Press **Add server** (or **Test** first). Transmcp performs a real MCP handshake, detects Streamable HTTP or legacy SSE, identifies the auth scheme, and imports the tool list. The id and transport are filled in automatically.
+4. If authentication is required, enter the detected credentials and add again. OAuth servers save first and then open the browser sign-in.
 
-Only one process can bind the dashboard port. Stop `npm run dashboard` before the client spawns the gateway, or use a different `TRANSMCP_PORT`.
+| Result | Meaning |
+| --- | --- |
+| **Connected** | The handshake succeeded and the tools are live. |
+| **Authentication required** | The detected scheme is revealed so you can supply credentials. |
+| **Could not reach the server** | DNS, connection, TLS, or handshake details. A new server is not saved until the URL works. |
 
-## Adding a server
+**Advanced settings** holds the tool prefix, transport override, extra headers, timeout, auto-connect, and the local command fields: command, one argument per line, working directory, and `KEY=VALUE` environment variables. Editing a server keeps stored secrets unless you replace them.
 
-All you need is a name and the MCP server URL.
+## Features
 
-1. Enter a name (optional — Transmcp falls back to the name the server advertises, then the URL host) and paste the MCP server URL.
-2. Press **Test** to check it immediately, or press **Add server**. Transmcp probes the endpoint with a real MCP handshake, detects Streamable HTTP or legacy SSE, determines the auth requirement, and discovers the tools. The id (tool prefix) and transport are filled in automatically.
-3. The result is one of:
-   - **Connected** — transport and tool count, with auth set to none.
-   - **Authentication required** — the detected scheme is revealed so you can supply credentials and add the server again.
-   - **Could not reach the server** — DNS, connection, TLS, or handshake details. A new server is not saved until the URL works.
-4. OAuth servers save first and then open the browser sign-in flow. Bearer, Basic, and header credentials are stored in the config and used on every request.
-
-Tool prefix, transport overrides, extra headers, timeout, and auto-connect are available under **Advanced settings**. Switch the connection type to **Local command** there to add a stdio server: command, one argument per line, working directory, and `KEY=VALUE` environment variables.
-
-Editing a server reuses its stored URL and auth. Secret fields are blank with a **Stored — leave blank to keep** hint, so re-probing or re-saving does not require pasting the secret again.
+- **URL-first setup** — paste an MCP URL; transport, auth, id, and tools are discovered automatically.
+- **Every transport** — Streamable HTTP, legacy HTTP+SSE, and local stdio processes.
+- **Every common auth scheme** — none, bearer token, HTTP Basic, custom headers, and OAuth 2.1 with PKCE and refresh.
+- **Live aggregation** — downstream tools join the client's tool list as `<serverId>__<tool>` without a restart.
+- **Dashboard** — server status, tool counts, schemas, a playground, logs, and connected AI clients.
+- **Fleet management from the AI** — nine `gateway_*` admin tools for adding, editing, connecting, and calling servers.
+- **Hosted-client ready** — a temporary public HTTPS URL or your own domain.
+- **Token protection** — the dashboard and `/mcp` endpoint can require a bearer token.
 
 ## Authentication
 
@@ -132,14 +137,7 @@ Editing a server reuses its stored URL and auth. Secret fields are blank with a 
 | `headers` | any other auth scheme, for example `ApiKey` | one or more custom headers |
 | `oauth` | Bearer challenge plus OAuth metadata | browser sign-in |
 
-OAuth support covers protected-resource metadata (RFC 9728) and authorization-server metadata (RFC 8414 or OpenID Connect discovery). The gateway:
-
-- uses authorization code + PKCE (`S256`);
-- registers a client dynamically when the server advertises a registration endpoint (RFC 7591), and otherwise uses a client ID/secret supplied in the wizard;
-- persists the registered client, access token, and refresh token in the config;
-- refreshes expired tokens automatically with a 30-second expiry skew;
-- treats a server with no access token as **sign-in required** and skips it during auto-start;
-- completes the redirect on `/oauth/callback` and connects the server before returning to the dashboard.
+OAuth support covers protected-resource metadata (RFC 9728) and authorization-server metadata (RFC 8414 or OpenID Connect discovery). The gateway uses authorization code + PKCE (`S256`), registers a client dynamically when the server advertises a registration endpoint (RFC 7591), persists tokens, refreshes expired tokens automatically, and completes the redirect on `/oauth/callback`. A server with no access token is marked **sign-in required** and skipped during auto-start.
 
 Extra **Headers** are composed first for remote servers; auth headers win if both set the same name. Secret values may use `${VAR}` references, which expand from the gateway's environment at connect time.
 
@@ -154,25 +152,24 @@ Extra **Headers** are composed first for remote servers; auth headers win if bot
 
 `auto` tries Streamable HTTP first and falls back to legacy SSE when the endpoint does not answer as a Streamable HTTP server. The resolved transport is shown in the dashboard and stored in the live server state.
 
-Downstream tools stay callable while the transport is connected, whether it is Streamable HTTP, SSE, or a spawned stdio process.
-
 ## Dashboard
 
-- **Overview** — explains the flow and offers **Add server** plus an AI client connection snippet.
+- **Overview** — the fleet topology, connected AI client count, and quick actions.
 - **Server list** — live status, tool counts, sign-in state, and instant filtering. Press `/` to search.
-- **Server view** — status, target, resolved transport, auth state, server info, and errors for one server.
-- **Tools** — every bridged tool with parameter chips, expandable schemas, and a **run** shortcut.
-- **Playground** — pick a tool, get a JSON argument template derived from its schema, run it, and inspect text, images, structured content, or raw JSON.
-- **Configuration** — stored JSON with secrets redacted, connection metadata, copy-to-clipboard, edit, sign in, connect/disconnect, and delete.
-- **Connected AI clients** — a header badge counts live MCP sessions. A toast appears the moment an AI client completes the handshake over stdio or HTTP. The dialog lists each session's name, version, transport, id, and tool calls, plus recent connect and disconnect events.
-- **Logs** — a live drawer fed by server-sent events, with level filters, text filtering, pause, copy, and clear.
-- **Live updates** — the dashboard refreshes when tool lists or connection state change, whether from the UI or from the AI client through the admin tools.
+- **Server view** — status, target, resolved transport, auth state, server info, and errors.
+- **Tools** — parameter chips, expandable schemas, and a **Run** shortcut for every bridged tool.
+- **Playground** — generate a JSON argument template from a schema and inspect text, images, structured content, or raw JSON.
+- **Configuration** — stored JSON with secrets redacted, copy-to-clipboard, edit, sign in, connect/disconnect, and delete.
+- **Connected AI clients** — a header badge counts live sessions. A toast appears on connect and disconnect; the dialog shows client name, version, transport, id, and tool calls.
+- **Logs** — a live drawer with level filters, text filtering, pause, copy, and clear.
 
 The page is a single self-contained HTML file with no external assets, fonts, or CDNs, served with a strict Content-Security-Policy.
 
-## Managing servers from the AI client
+## Admin tools
 
-```
+The gateway exposes nine MCP tools so the connected AI can manage the fleet without opening the dashboard:
+
+```text
 gateway_list_servers     list configured servers, status, and bridged tool names
 gateway_add_server       add and immediately connect a new server
 gateway_update_server    change a server's config; it reconnects
@@ -184,31 +181,24 @@ gateway_call_tool        call a tool by server id + un-prefixed name
 gateway_refresh_tools    re-read tool lists from every connected server
 ```
 
-For example, an AI client can run `gateway_add_server` with:
+Example: ask the AI to call `gateway_add_server` with:
 
 ```json
 { "id": "fs", "transport": "stdio", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"] }
 ```
 
-The next tool listing then includes `fs__read_file`, `fs__write_file`, and so on.
-
-For a remote bearer-auth server:
-
-```json
-{
-  "id": "linear",
-  "name": "Linear",
-  "transport": "auto",
-  "url": "https://mcp.linear.app/mcp",
-  "auth": { "type": "bearer", "token": "${LINEAR_TOKEN}" }
-}
-```
-
-OAuth servers can be added the same way with `auth.type: "oauth"` and the discovered `authorizationEndpoint`, `tokenEndpoint`, `registrationEndpoint`, `issuer`, and `resource`. The browser sign-in still happens in the dashboard.
+The next tool listing includes `fs__read_file`, `fs__write_file`, and so on.
 
 ## Configuration
 
 Configuration lives at `~/.transmcp/config.json` and is written atomically whenever servers change. The file is created with mode `0600` because it can contain OAuth tokens and credentials. Set `TRANSMCP_DATA_DIR` to use another directory.
+
+Server ids are 1–24 characters: lowercase letters, digits, `-`, and `_`, starting with a letter or digit. The id is also the tool prefix, so keep it short. `autoStart: false` keeps a server configured but disconnected at startup.
+
+`${VAR}` references in `command`, `args`, `env` values, `cwd`, `url`, `headers`, and auth values expand from the gateway's environment. This keeps secrets out of `config.json` where practical.
+
+<details>
+<summary><strong>Full configuration example</strong></summary>
 
 ```json
 {
@@ -258,24 +248,11 @@ Configuration lives at `~/.transmcp/config.json` and is written atomically whene
 }
 ```
 
-Server ids are 1–24 characters: lowercase letters, digits, `-`, and `_`, starting with a letter or digit. The id is also the tool prefix, so keep it short.
-
-`autoStart: false` keeps a server configured but disconnected at startup.
-
-`${VAR}` references in `command`, `args`, `env` values, `cwd`, `url`, `headers`, and auth values expand from the gateway's environment. This keeps secrets out of `config.json` where practical:
-
-```json
-{
-  "id": "github",
-  "transport": "http",
-  "url": "https://api.githubcopilot.com/mcp/",
-  "headers": { "Authorization": "Bearer ${GITHUB_TOKEN}" }
-}
-```
+</details>
 
 ## CLI and environment
 
-```
+```text
 transmcp                     Run as an MCP server over stdio and start the dashboard
 transmcp --dashboard-only    Start only the dashboard (no MCP stdio client)
 transmcp --port 4100         Dashboard port (default: 4100)
@@ -299,9 +276,10 @@ transmcp --version           Show the version
 
 ## HTTP API
 
-The dashboard talks to the gateway over a small JSON API. It is useful for automation too.
+<details>
+<summary><strong>Endpoint reference</strong></summary>
 
-```
+```text
 GET    /healthz
 GET    /api/self
 GET    /api/servers
@@ -326,6 +304,8 @@ GET    /oauth/callback            OAuth redirect target (state-authenticated)
 
 `POST /api/servers/:id/oauth/start` returns `{ url, redirectUri }`. The dashboard redirects the browser to `url`; the authorization server sends the browser back to `/oauth/callback`, which validates the one-time `state`, exchanges the code, stores the tokens, connects the server, and redirects to `/?oauth=success&server=…` (or `/?oauth=error&message=…`).
 
+</details>
+
 ## Security
 
 - The dashboard binds to `127.0.0.1` by default. Local mode has no authentication until you set `TRANSMCP_TOKEN`; if you bind it to a non-loopback address, set a token.
@@ -336,6 +316,16 @@ GET    /oauth/callback            OAuth redirect target (state-authenticated)
 - The dashboard is served with a strict CSP (`default-src 'self'`, no external assets), `X-Frame-Options: DENY`, `nosniff`, and `no-referrer`.
 - OAuth callbacks are authenticated by the one-time `state` value, not the dashboard token, because the browser arrives from the authorization server. The dashboard token is only echoed back after a successful, state-verified callback; error and unauthenticated callbacks never expose it. Pending sign-ins expire after 10 minutes.
 
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Dashboard will not start | Another process is on port 4100. Stop it or run `TRANSMCP_PORT=4200 npm run dashboard`. |
+| Hosted client cannot connect | Use the public `https://…/mcp` URL from Quick setup. `127.0.0.1` is not reachable from the cloud. |
+| Client connects but sees no downstream tools | Check the server's status in the dashboard. It may need authentication or a reconnect. |
+| OAuth sign-in fails | Retry from the dashboard, confirm the redirect URI and system clock, and check that the OAuth endpoints are reachable. |
+| Tools missing after an edit | Press **Refresh** in the server view, or ask the AI to call `gateway_refresh_tools`. |
+
 ## Development
 
 ```bash
@@ -344,13 +334,14 @@ npm test          # build + end-to-end test
 npm run stress    # build + concurrent load / stress test
 ```
 
-The end-to-end test starts local fixture MCP servers for every transport and auth mode — open, bearer, basic, custom headers, OAuth with dynamic client registration, PKCE, and refresh, SSE-only, and stdio — and runs the real gateway over stdio. It covers the admin tools, probing and auth detection, adding/connecting/calling through every auth type, the full OAuth redirect and callback, token persistence and refresh, secret redaction, CRUD and error status codes, the dashboard API, SSE logs, token auth, and persistence across a restart. A final phase runs public-hosting mode against a fake localhost.run process to check generated-token enforcement, public URL/OAuth redirect propagation, and tunnel shutdown. It uses a temporary data directory and never touches `~/.transmcp`.
+The end-to-end suite starts fixture MCP servers for every transport and auth mode and runs the real gateway over stdio. It covers admin tools, probing and auth detection, every auth flow, OAuth registration/PKCE/refresh, token persistence, secret redaction, the dashboard API, SSE logs, token auth, restart behavior, and public-hosting mode. It uses a temporary data directory and never touches `~/.transmcp`.
 
-`npm run stress` starts a 153-tool fixture server and the real dashboard-only gateway, then runs 32 concurrent `/mcp` sessions (initialize, tools/list, and repeated tool calls), 200 concurrent dashboard API requests, ten SSE reconnects, and eight add/connect/remove cycles. It reports p50/p95/p99 latency and exits non-zero on any failed request. Load is configurable through `STRESS_SESSIONS`, `STRESS_CALLS`, `STRESS_API`, `STRESS_TOOLS`, `STRESS_CHURN`, and `STRESS_SSE`.
+The stress suite runs 32 concurrent `/mcp` sessions over a 153-tool fixture, 200 dashboard API requests, ten SSE reconnects, and eight add/connect/remove cycles. It reports p50/p95/p99 latency and exits non-zero on any failed request. Load is configurable through `STRESS_SESSIONS`, `STRESS_CALLS`, `STRESS_API`, `STRESS_TOOLS`, `STRESS_CHURN`, and `STRESS_SSE`.
 
-## Project structure
+<details>
+<summary><strong>Project structure</strong></summary>
 
-```
+```text
 src/
   index.ts        CLI startup, dashboard + stdio wiring, graceful shutdown
   gateway.ts      MCP server: aggregated tool list, admin tools, dispatch
@@ -372,3 +363,13 @@ scripts/
   stress.mjs      concurrent load / stress test
   fixtures/       MCP and tunnel fixtures
 ```
+
+</details>
+
+## Contributing
+
+Issues and pull requests are welcome. Run `npm test` before opening a PR, keep changes focused, and open an issue first for new transports or auth flows.
+
+## License
+
+No license has been added yet. Until one is, the code is all rights reserved.
