@@ -8,7 +8,6 @@
   <a href="https://modelcontextprotocol.io"><img alt="MCP gateway" src="https://img.shields.io/badge/MCP-gateway-c9f776?style=flat-square&amp;labelColor=11160a"></a>
   <img alt="Clients: Claude, ChatGPT, and any MCP client" src="https://img.shields.io/badge/clients-Claude%20%7C%20ChatGPT%20%7C%20MCP-8a2be2?style=flat-square">
   <img alt="262 tests passing" src="https://img.shields.io/badge/tests-262%20passing-2ea043?style=flat-square">
-  <a href="https://github.com/x0root/Transmcp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/x0root/Transmcp?style=flat-square"></a>
 </p>
 
 # Transmcp
