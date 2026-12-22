@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "An MCP gateway that connects any AI client to any number of MCP servers, live, through one dashboard.",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "transmcp": "./dist/index.js"

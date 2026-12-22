@@ -372,4 +372,4 @@ Issues and pull requests are welcome. Run `npm test` before opening a PR, keep c
 
 ## License
 
-No license has been added yet. Until one is, the code is all rights reserved.
+Released under the [MIT License](LICENSE).
