@@ -14,7 +14,7 @@
 
 **One MCP connection. Every AI client. Every MCP server.**
 
-Transmcp is a self-hosted MCP gateway with a live dashboard. Point Claude, ChatGPT, or any MCP-capable client at a single MCP endpoint, then add downstream servers from the browser. Their tools appear immediately in the client's tool list, namespaced as `<serverId>__<tool>`.
+Transmcp is a self-hosted MCP gateway with a live dashboard. Most AI clients offer only a small number of custom MCP connector slots — often just one — and each client keeps its own separate configuration. Transmcp gives the client a single MCP endpoint and aggregates every server you configure behind it. Point Claude, ChatGPT, or any MCP-capable client at that one endpoint, add downstream servers from the browser, and their tools appear in the client's tool list, namespaced as `<serverId>__<tool>`.
 
 <p align="center">
   <img src="assets/dashboard.png" alt="Transmcp dashboard showing one connected AI client and four MCP servers" width="860">
@@ -42,10 +42,18 @@ Transmcp is a self-hosted MCP gateway with a live dashboard. Point Claude, ChatG
 
 ## Why Transmcp
 
-MCP clients usually need one configuration entry per server, and every server can use a different transport and auth scheme. Transmcp collapses that into one connection:
+### The problem
 
-- **One endpoint for every client.** Use stdio for Claude Code and local clients, or Streamable HTTP for hosted clients.
-- **Add servers without editing config.** Paste a URL; Transmcp performs the handshake, detects the transport, works out authentication, and imports the tools.
+MCP servers have multiplied faster than the connection model most clients provide. A typical client exposes a single custom connector slot, or a short list of them, and each client maintains its own configuration. Anyone who relies on more than one or two MCP servers — source control, issue tracking, documentation, a database, internal services — ends up choosing which servers to drop, or repeating the same setup in every client. The servers are rarely the constraint; the number of connections a client will hold is.
+
+### The approach
+
+Transmcp is an aggregation gateway rather than another server. The client connects once, over stdio or Streamable HTTP, and Transmcp presents the tools of every configured server through that single connection, namespaced per server. Adding a server becomes a dashboard action instead of a client reconfiguration, and the same gateway serves every client you use, so one catalog stays consistent across Claude, ChatGPT, Cursor, and the rest.
+
+What that gives you:
+
+- **One connection per client.** Use stdio for Claude Code and local clients, or Streamable HTTP for hosted clients, regardless of how many servers sit behind the gateway.
+- **Add servers without editing client config.** Paste a URL; Transmcp performs the handshake, detects the transport, works out authentication, and imports the tools.
 - **One live tool list.** Every downstream tool is namespaced and callable through the gateway, with no client restart.
 - **See what is happening.** Live status, tool schemas, a playground, logs, and AI client connection notifications.
 
