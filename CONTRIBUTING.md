@@ -4,10 +4,10 @@ Thanks for taking the time to contribute. This guide covers the local setup, the
 
 ## Ways to contribute
 
-- **Bug reports** — include the version (`transmcp --version`), OS, Node version, the transport and auth type of the downstream server, and the relevant log lines from the dashboard's **Logs** drawer.
-- **Feature requests** — describe the problem first, then the proposed behaviour. New transports and auth flows are worth an issue before any code.
-- **Documentation** — fixes to the README, clearer error messages, and troubleshooting entries are all useful.
-- **Code** — bug fixes, dashboard improvements, new tests, and support for additional MCP transports or auth schemes.
+- **Bug reports**: include the version (`transmcp --version`), OS, Node version, the transport and auth type of the downstream server, and the relevant log lines from the dashboard's **Logs** drawer.
+- **Feature requests**: describe the problem first, then the proposed behaviour. New transports and auth flows are worth an issue before any code.
+- **Documentation**: fixes to the README, clearer error messages, and troubleshooting entries are all useful.
+- **Code**: bug fixes, dashboard improvements, new tests, and support for additional MCP transports or auth schemes.
 
 ## Development setup
 

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Transmcp — gateway console" width="520">
+  <img src="assets/logo.svg" alt="Transmcp - gateway console" width="520">
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
 
 **One MCP connection. Every AI client. Every MCP server.**
 
-Transmcp is a self-hosted MCP gateway with a live dashboard. Most AI clients offer only a small number of custom MCP connector slots — often just one — and each client keeps its own separate configuration. Transmcp gives the client a single MCP endpoint and aggregates every server you configure behind it. Point Claude, ChatGPT, or any MCP-capable client at that one endpoint, add downstream servers from the browser, and their tools appear in the client's tool list, namespaced as `<serverId>__<tool>`.
+Transmcp is a self-hosted MCP gateway with a live dashboard. Most AI clients offer only a small number of custom MCP connector slots (often just one) and each client keeps its own separate configuration. Transmcp gives the client a single MCP endpoint and aggregates every server you configure behind it. Point Claude, ChatGPT, or any MCP-capable client at that one endpoint, add downstream servers from the browser, and their tools appear in the client's tool list, namespaced as `<serverId>__<tool>`.
 
 <p align="center">
   <img src="assets/dashboard.png" alt="Transmcp dashboard showing one connected AI client and four MCP servers" width="860">
@@ -44,7 +44,7 @@ Transmcp is a self-hosted MCP gateway with a live dashboard. Most AI clients off
 
 ### The problem
 
-MCP servers have multiplied faster than the connection model most clients provide. A typical client exposes a single custom connector slot, or a short list of them, and each client maintains its own configuration. Anyone who relies on more than one or two MCP servers — source control, issue tracking, documentation, a database, internal services — ends up choosing which servers to drop, or repeating the same setup in every client. The servers are rarely the constraint; the number of connections a client will hold is.
+MCP servers have multiplied faster than the connection model most clients provide. A typical client exposes a single custom connector slot, or a short list of them, and each client maintains its own configuration. Anyone who relies on more than one or two MCP servers (source control, issue tracking, documentation, a database, internal services) ends up choosing which servers to drop, or repeating the same setup in every client. The servers are rarely the constraint; the number of connections a client will hold is.
 
 ### The approach
 
@@ -101,9 +101,9 @@ If the client requires a public URL, click **Start public HTTPS URL** in Quick s
 
 ### Other clients
 
-- **ChatGPT** — Settings → Connectors → Create, then paste the same name and URL.
-- **Cursor, Windsurf, VS Code** — add a remote MCP server in the client's MCP settings.
-- **Anything else** — use the Streamable HTTP endpoint `https://…/mcp` and the gateway token for OAuth.
+- **ChatGPT**: Settings → Connectors → Create, then paste the same name and URL.
+- **Cursor, Windsurf, VS Code**: add a remote MCP server in the client's MCP settings.
+- **Anything else**: use the Streamable HTTP endpoint `https://…/mcp` and the gateway token for OAuth.
 
 Cloud-hosted clients cannot reach `127.0.0.1`. Use **Quick setup** to start a temporary public HTTPS URL, or set `TRANSMCP_PUBLIC_URL` to your own domain.
 
@@ -126,20 +126,20 @@ You need a name and an MCP server URL.
 
 ## Features
 
-- **URL-first setup** — paste an MCP URL; transport, auth, id, and tools are discovered automatically.
-- **Every transport** — Streamable HTTP, legacy HTTP+SSE, and local stdio processes.
-- **Every common auth scheme** — none, bearer token, HTTP Basic, custom headers, and OAuth 2.1 with PKCE and refresh.
-- **Live aggregation** — downstream tools join the client's tool list as `<serverId>__<tool>` without a restart.
-- **Dashboard** — server status, tool counts, schemas, a playground, logs, and connected AI clients.
-- **Fleet management from the AI** — nine `gateway_*` admin tools for adding, editing, connecting, and calling servers.
-- **Hosted-client ready** — a temporary public HTTPS URL or your own domain.
-- **Token protection** — the dashboard and `/mcp` endpoint can require a bearer token.
+- **URL-first setup**: paste an MCP URL; transport, auth, id, and tools are discovered automatically.
+- **Every transport**: Streamable HTTP, legacy HTTP+SSE, and local stdio processes.
+- **Every common auth scheme**: none, bearer token, HTTP Basic, custom headers, and OAuth 2.1 with PKCE and refresh.
+- **Live aggregation**: downstream tools join the client's tool list as `<serverId>__<tool>` without a restart.
+- **Dashboard**: server status, tool counts, schemas, a playground, logs, and connected AI clients.
+- **Fleet management from the AI**: nine `gateway_*` admin tools for adding, editing, connecting, and calling servers.
+- **Hosted-client ready**: a temporary public HTTPS URL or your own domain.
+- **Token protection**: the dashboard and `/mcp` endpoint can require a bearer token.
 
 ## Authentication
 
 | Type | Detected from | Credentials |
 | --- | --- | --- |
-| `none` | no challenge, handshake succeeds | — |
+| `none` | no challenge, handshake succeeds | - |
 | `bearer` | `WWW-Authenticate: Bearer …` | token |
 | `basic` | `WWW-Authenticate: Basic …` | username, password |
 | `headers` | any other auth scheme, for example `ApiKey` | one or more custom headers |
@@ -162,14 +162,14 @@ Extra **Headers** are composed first for remote servers; auth headers win if bot
 
 ## Dashboard
 
-- **Overview** — the fleet topology, connected AI client count, and quick actions.
-- **Server list** — live status, tool counts, sign-in state, and instant filtering. Press `/` to search.
-- **Server view** — status, target, resolved transport, auth state, server info, and errors.
-- **Tools** — parameter chips, expandable schemas, and a **Run** shortcut for every bridged tool.
-- **Playground** — generate a JSON argument template from a schema and inspect text, images, structured content, or raw JSON.
-- **Configuration** — stored JSON with secrets redacted, copy-to-clipboard, edit, sign in, connect/disconnect, and delete.
-- **Connected AI clients** — a header badge counts live sessions. A toast appears on connect and disconnect; the dialog shows client name, version, transport, id, and tool calls.
-- **Logs** — a live drawer with level filters, text filtering, pause, copy, and clear.
+- **Overview**: the fleet topology, connected AI client count, and quick actions.
+- **Server list**: live status, tool counts, sign-in state, and instant filtering. Press `/` to search.
+- **Server view**: status, target, resolved transport, auth state, server info, and errors.
+- **Tools**: parameter chips, expandable schemas, and a **Run** shortcut for every bridged tool.
+- **Playground**: generate a JSON argument template from a schema and inspect text, images, structured content, or raw JSON.
+- **Configuration**: stored JSON with secrets redacted, copy-to-clipboard, edit, sign in, connect/disconnect, and delete.
+- **Connected AI clients**: a header badge counts live sessions. A toast appears on connect and disconnect; the dialog shows client name, version, transport, id, and tool calls.
+- **Logs**: a live drawer with level filters, text filtering, pause, copy, and clear.
 
 The page is a single self-contained HTML file with no external assets, fonts, or CDNs, served with a strict Content-Security-Policy.
 
@@ -317,7 +317,7 @@ GET    /oauth/callback            OAuth redirect target (state-authenticated)
 ## Security
 
 - The dashboard binds to `127.0.0.1` by default. Local mode has no authentication until you set `TRANSMCP_TOKEN`; if you bind it to a non-loopback address, set a token.
-- Public hosting always enables token auth, even when `TRANSMCP_TOKEN` is unset. The generated one-time token is printed in the local and public links — treat that public URL as a password and stop the process when you are done.
+- Public hosting always enables token auth, even when `TRANSMCP_TOKEN` is unset. The generated one-time token is printed in the local and public links; treat that public URL as a password and stop the process when you are done.
 - With a token configured, every `/api` route requires `Authorization: Bearer <token>` or `?token=<token>`. The dashboard asks for the token once and keeps it in `sessionStorage`.
 - Manage the dashboard over a trusted network. It can spawn processes and configure arbitrary MCP servers, which is equivalent to local code execution by design. The temporary tunnel terminates TLS at localhost.run, so traffic passes through that third party; it is a convenience for short sessions, not a hardened public deployment.
 - Prefer environment variables and `${VAR}` references over stored secrets. OAuth tokens and other credentials that are stored live in the config file, which is created with mode `0600`.
