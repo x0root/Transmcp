@@ -368,7 +368,7 @@ scripts/
 
 ## Contributing
 
-Issues and pull requests are welcome. Run `npm test` before opening a PR, keep changes focused, and open an issue first for new transports or auth flows.
+Issues and pull requests are welcome. Run `npm test` before opening a PR, keep changes focused, and open an issue first for new transports or auth flows. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide.
 
 ## License
 
